@@ -1,0 +1,13 @@
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+*.swp
+node_modules/
+
+# Docs de conception (locaux, non versionnés sur le remote)
+docs/
+
+# Notes locales
+hum

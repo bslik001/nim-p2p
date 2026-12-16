@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
+    <title>Nim — P2P</title>
+    <meta name="description" content="Jeu de Nim en pair-à-pair : parties, tournois, replay, sans serveur applicatif.">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://*.peerjs.com wss://*.peerjs.com; media-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/game.css">
+    <link rel="stylesheet" href="css/themes.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#app-main">Aller au contenu</a>
+
+    <div id="app" class="app">
+      <header class="app-header" id="app-header">
+        <div class="brand">
+          <a class="brand__link" href="#/" data-route="lobby" aria-label="Nim P2P, accueil">
+            <span class="brand__mark" aria-hidden="true">NIM</span>
+            <span class="brand__name">Nim P2P</span>
+          </a>
+        </div>
+
+        <nav class="main-nav" aria-label="Navigation principale">
+          <a class="main-nav__link" href="#/" data-route="lobby">Jouer</a>
+          <a class="main-nav__link" href="#/arcade" data-route="arcade">Arcade</a>
+          <a class="main-nav__link" href="#/tournament" data-route="tournament">Tournois</a>
+          <a class="main-nav__link" href="#/replay" data-route="replay">Replay</a>
+          <a class="main-nav__link" href="#/dashboard" data-route="dashboard">Statistiques</a>
+        </nav>
+
+        <div class="header-actions">
+          <button class="btn btn--ghost btn--small" id="btn-copy-peer-id" type="button" title="Copier mon Peer ID">
+            <span class="mono" id="header-peer-id">u---------</span>
+          </button>
+          <button class="avatar-btn" id="btn-open-profile" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Ouvrir le menu profil">
+            <span class="avatar" id="header-avatar" aria-hidden="true">?</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="global-banner" class="banner-region" aria-live="polite"></div>
+
+      <main id="app-main" class="app-main" tabindex="-1">
+        <div id="view-root" class="view-root">
+          <section class="view-loading" aria-label="Chargement">
+            <p class="muted">Chargement…</p>
+          </section>
+        </div>
+      </main>
+
+      <footer class="app-footer">
+        <p class="muted small">Nim P2P — sans serveur applicatif. Données locales au navigateur.</p>
+        <p class="muted small"><a href="#/settings">Paramètres</a> · <a href="#/about">À propos</a></p>
+      </footer>
+    </div>
+
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+    <div id="modal-root" class="modal-root"></div>
+
+    <noscript>
+      <div class="noscript">
+        <p>Cette application nécessite JavaScript (modules ES).</p>
+      </div>
+    </noscript>
+
+    <script src="vendor/peerjs.min.js"></script>
+    <script src="vendor/chart.umd.js"></script>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
