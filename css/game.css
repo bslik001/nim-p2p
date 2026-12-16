@@ -1,0 +1,17 @@
+/* Plateau / partie (squelette S5-J0, enrichi S5-J3/J4) */
+.board { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5); align-items: center; }
+.board__row { display: flex; align-items: center; gap: var(--s3); width: 100%; max-width: 520px; }
+.board__label { width: 32px; color: var(--text-muted); font-size: 13px; font-family: var(--mono); }
+.board__sticks { display: flex; gap: 8px; flex-wrap: wrap; min-height: 48px; align-items: center; }
+.stick {
+  width: 12px; height: 48px; border-radius: 4px;
+  background: var(--stick);
+  border: 1px solid rgba(0,0,0,0.15);
+  cursor: pointer;
+  transition: transform var(--t-fast), opacity var(--t-fast), box-shadow var(--t-fast);
+}
+.stick:hover:not(:disabled) { transform: translateY(-2px); }
+.stick.is-selected { box-shadow: 0 0 0 3px var(--accent); }
+.stick.is-preview { opacity: 0.45; }
+.stick.is-removed { opacity: 0.2; background: transparent; border-style: dashed; border-color: var(--text-muted); cursor: default; }
+.stick:disabled { cursor: default; }

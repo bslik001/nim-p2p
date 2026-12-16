@@ -1,0 +1,66 @@
+/* Charte Nim P2P — spec §7. Source unique des variables. */
+:root {
+  /* Couleurs (sombre par défaut) */
+  --bg: #1C211E;
+  --surface: #262D28;
+  --surface-2: #313A34;
+  --border: #38423B;
+  --text: #EEF2EC;
+  --text-muted: #A9B5AB;
+  --accent: #8BC34A;
+  --accent-text: #10200A;
+  --warn: #F0B429;
+  --warn-text: #1C1A08;
+  --danger: #EF6B5B;
+  --danger-text: #1C211E;
+  --stick: #D9B27C;
+  --stick-head: #D95C4A;
+  --focus: #B7E07A;
+  --overlay: rgba(10, 12, 10, 0.6);
+
+  /* Typo */
+  --font: "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --fs-page: 30px;
+  --fs-section: 20px;
+  --fs-body: 16px;
+  --fs-small: 13px;
+  --lh: 1.45;
+
+  /* Espacements */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+
+  /* Rayons */
+  --r-sm: 6px; --r-btn: 10px; --r-card: 14px; --r-pill: 20px; --r-round: 999px;
+
+  /* Mouvement */
+  --t-fast: 120ms;
+  --t-med: 200ms;
+  --t-slow: 300ms;
+
+  /* Layout */
+  --max-w: 1280px;
+  --header-h: 64px;
+}
+
+[data-theme="light"] {
+  --bg: #F4F6F2;
+  --surface: #FFFFFF;
+  --surface-2: #E4E9E1;
+  --border: #D5DCD2;
+  --text: #1C211E;
+  --text-muted: #55625A;
+  --accent: #3F6F12;
+  --accent-text: #FFFFFF;
+  --warn: #F0B429;
+  --warn-text: #1C1A08;
+  --danger: #B3382A;
+  --danger-text: #FFFFFF;
+  --stick: #C9954F;
+  --focus: #3F6F12;
+  --overlay: rgba(28, 33, 30, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-fast: 0ms; --t-med: 0ms; --t-slow: 0ms; }
+}
