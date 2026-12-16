@@ -4,48 +4,55 @@
  */
 import { MODE, ROLE, cloneLines, totalSticks } from './board.js';
 
-export const STATUS = Object.freeze({
+export var STATUS = {
   WAITING: 'WAITING',
   READY: 'READY',
   RUNNING: 'EN_COURS',
   PAUSED: 'PAUSE',
   ENDED: 'TERMINEE',
   FORFEIT: 'FORFAIT',
-  INVALIDATED: 'INVALIDEE',
-});
+  INVALIDATED: 'INVALIDEE'
+};
 
-export const EVENT_KIND = Object.freeze({
+export var EVENT_KIND = {
   MOVE: 'MOVE',
-  JOKER: 'JOKER',
-});
+  JOKER: 'JOKER'
+};
 
-export function createInitialState({ gameId, setup, jokerOff = [] }) {
-  assertSetup(setup);
-  const off = Array.isArray(jokerOff) ? jokerOff.slice() : [];
-  return freezeState({
+export function createInitialState(options) {
+  var gameId = options.gameId;
+  var setup = options.setup;
+  var jokerOff = options.jokerOff || [];
+
+  var err = verifierSetup(setup);
+  if (err) throw new Error(err);
+
+  return {
     gameId: String(gameId),
     lignes: cloneLines(setup.lignes),
     mode: setup.mode,
     tour: setup.first,
     idx: 0,
     prevHash: 'GENESIS',
-    jokerUsed: { [ROLE.HOST]: false, [ROLE.GUEST]: false },
-    jokerOff: off,
+    jokerUsed: { HOST: false, GUEST: false },
+    jokerOff: jokerOff.slice(),
     status: STATUS.RUNNING,
     winner: null,
-    lastPlayer: null,
-  });
+    lastPlayer: null
+  };
 }
 
 export function legalMove(state, move) {
-  const reason = illegalMoveReason(state, move);
-  return reason === null;
+  return illegalMoveReason(state, move) === null;
 }
 
 export function illegalMoveReason(state, move) {
   if (!state || state.status !== STATUS.RUNNING) return 'STATE_NOT_RUNNING';
   if (!move || typeof move !== 'object') return 'MOVE_INVALID';
-  const { ligne, qte } = move;
+
+  var ligne = move.ligne;
+  var qte = move.qte;
+
   if (!Number.isInteger(ligne)) return 'LINE_NOT_INT';
   if (ligne < 0 || ligne >= state.lignes.length) return 'LINE_OUT_OF_RANGE';
   if (!Number.isInteger(qte)) return 'QTY_NOT_INT';
@@ -54,28 +61,40 @@ export function illegalMoveReason(state, move) {
   return null;
 }
 
-export function applyMove(state, joueur, move, opts = {}) {
-  ensureRunning(state);
-  ensureTurn(state, joueur);
-  const reason = illegalMoveReason(state, move);
-  if (reason) return { ok: false, reason, state };
+export function applyMove(state, joueur, move, opts) {
+  var options = opts || {};
 
-  const lignes = cloneLines(state.lignes);
-  lignes[move.ligne] -= move.qte;
-  const nextIdx = state.idx + 1;
-  const finished = totalSticks(lignes) === 0;
+  if (!state || state.status !== STATUS.RUNNING) {
+    return { ok: false, reason: 'STATE_NOT_RUNNING', state: state };
+  }
+  if (joueur !== ROLE.HOST && joueur !== ROLE.GUEST) {
+    return { ok: false, reason: 'PLAYER_INVALID', state: state };
+  }
+  if (state.tour !== joueur) {
+    return { ok: false, reason: 'NOT_YOUR_TURN', state: state };
+  }
 
-  const next = {
-    ...state,
-    lignes,
-    idx: nextIdx,
-    lastPlayer: joueur,
-    prevHash: typeof opts.nextHash === 'string' ? opts.nextHash : state.prevHash,
-    tour: finished ? state.tour : otherPlayer(joueur),
-    status: finished ? STATUS.ENDED : STATUS.RUNNING,
-    winner: finished ? winnerByMode(state.mode, joueur) : null,
-  };
-  return { ok: true, state: freezeState(next) };
+  var reason = illegalMoveReason(state, move);
+  if (reason) {
+    return { ok: false, reason: reason, state: state };
+  }
+
+  var lignes = cloneLines(state.lignes);
+  lignes[move.ligne] = lignes[move.ligne] - move.qte;
+
+  var finished = totalSticks(lignes) === 0;
+  var nextHash = typeof options.nextHash === 'string' ? options.nextHash : state.prevHash;
+
+  var next = copyState(state);
+  next.lignes = lignes;
+  next.idx = state.idx + 1;
+  next.lastPlayer = joueur;
+  next.prevHash = nextHash;
+  next.tour = finished ? state.tour : otherPlayer(joueur);
+  next.status = finished ? STATUS.ENDED : STATUS.RUNNING;
+  next.winner = finished ? winnerByMode(state.mode, joueur) : null;
+
+  return { ok: true, state: next };
 }
 
 /**
@@ -83,92 +102,107 @@ export function applyMove(state, joueur, move, opts = {}) {
  * Égalité => plus petit indice.
  */
 export function autoMove(state) {
-  ensureRunning(state);
-  let bestLine = -1;
-  let bestCount = 0;
-  for (let i = 0; i < state.lignes.length; i += 1) {
-    const n = state.lignes[i];
-    if (n > bestCount) {
-      bestCount = n;
+  if (!state || state.status !== STATUS.RUNNING) {
+    return { ok: false, reason: 'STATE_NOT_RUNNING' };
+  }
+
+  var bestLine = -1;
+  var bestCount = 0;
+  for (var i = 0; i < state.lignes.length; i++) {
+    if (state.lignes[i] > bestCount) {
+      bestCount = state.lignes[i];
       bestLine = i;
     }
   }
+
   if (bestLine < 0 || bestCount < 1) {
-    throw new Error('autoMove: aucun bâtonnet disponible');
+    return { ok: false, reason: 'NO_STICKS' };
   }
-  return Object.freeze({ ligne: bestLine, qte: 1, auto: true });
+
+  return { ok: true, move: { ligne: bestLine, qte: 1, auto: true } };
 }
 
-export function applyJoker(state, joueur, opts = {}) {
-  ensureRunning(state);
-  ensureTurn(state, joueur);
-  if (state.jokerUsed[joueur]) return { ok: false, reason: 'JOKER_ALREADY_USED', state };
-  if (state.jokerOff.includes(joueur)) return { ok: false, reason: 'JOKER_FORBIDDEN', state };
+export function applyJoker(state, joueur, opts) {
+  var options = opts || {};
 
-  const nextMode = state.mode === MODE.MBOUTMAN ? MODE.DONMAN : MODE.MBOUTMAN;
-  const next = {
-    ...state,
-    mode: nextMode,
-    jokerUsed: { ...state.jokerUsed, [joueur]: true },
-    idx: state.idx + 1,
-    prevHash: typeof opts.nextHash === 'string' ? opts.nextHash : state.prevHash,
-    // le tour NE change PAS
-  };
-  return { ok: true, state: freezeState(next) };
+  if (!state || state.status !== STATUS.RUNNING) {
+    return { ok: false, reason: 'STATE_NOT_RUNNING', state: state };
+  }
+  if (joueur !== ROLE.HOST && joueur !== ROLE.GUEST) {
+    return { ok: false, reason: 'PLAYER_INVALID', state: state };
+  }
+  if (state.tour !== joueur) {
+    return { ok: false, reason: 'NOT_YOUR_TURN', state: state };
+  }
+  if (state.jokerUsed[joueur]) {
+    return { ok: false, reason: 'JOKER_ALREADY_USED', state: state };
+  }
+  if (state.jokerOff.indexOf(joueur) !== -1) {
+    return { ok: false, reason: 'JOKER_FORBIDDEN', state: state };
+  }
+
+  var nextMode = state.mode === MODE.MBOUTMAN ? MODE.DONMAN : MODE.MBOUTMAN;
+  var nextHash = typeof options.nextHash === 'string' ? options.nextHash : state.prevHash;
+
+  var next = copyState(state);
+  next.mode = nextMode;
+  next.jokerUsed = { HOST: state.jokerUsed.HOST, GUEST: state.jokerUsed.GUEST };
+  next.jokerUsed[joueur] = true;
+  next.idx = state.idx + 1;
+  next.prevHash = nextHash;
+  // le tour NE change PAS
+
+  return { ok: true, state: next };
 }
 
 export function winnerByMode(mode, lastPlayer) {
   if (mode === MODE.MBOUTMAN) return otherPlayer(lastPlayer);
   if (mode === MODE.DONMAN) return lastPlayer;
-  throw new Error(`Mode inconnu: ${mode}`);
+  throw new Error('Mode inconnu: ' + mode);
 }
 
 export function otherPlayer(role) {
   if (role === ROLE.HOST) return ROLE.GUEST;
   if (role === ROLE.GUEST) return ROLE.HOST;
-  throw new Error(`Rôle joueur invalide: ${role}`);
+  throw new Error('Rôle joueur invalide: ' + role);
 }
 
 export function canUseJoker(state, joueur) {
   if (!state || state.status !== STATUS.RUNNING) return false;
   if (state.tour !== joueur) return false;
   if (state.jokerUsed[joueur]) return false;
-  if (state.jokerOff.includes(joueur)) return false;
+  if (state.jokerOff.indexOf(joueur) !== -1) return false;
   return true;
 }
 
-function ensureRunning(state) {
-  if (!state || state.status !== STATUS.RUNNING) {
-    throw new Error('La partie n est pas en cours.');
+function verifierSetup(setup) {
+  if (!setup || !Array.isArray(setup.lignes)) {
+    return 'Setup invalide: lignes.';
   }
-}
-
-function ensureTurn(state, joueur) {
-  if (joueur !== ROLE.HOST && joueur !== ROLE.GUEST) {
-    throw new Error('Joueur invalide.');
-  }
-  if (state.tour !== joueur) {
-    throw new Error('Ce n est pas le tour de ce joueur.');
-  }
-}
-
-function assertSetup(setup) {
-  if (!setup || !Array.isArray(setup.lignes) || setup.lignes.length < 3 || setup.lignes.length > 5) {
-    throw new Error('Setup invalide: lignes.');
+  if (setup.lignes.length < 3 || setup.lignes.length > 5) {
+    return 'Setup invalide: lignes.';
   }
   if (setup.mode !== MODE.MBOUTMAN && setup.mode !== MODE.DONMAN) {
-    throw new Error('Setup invalide: mode.');
+    return 'Setup invalide: mode.';
   }
   if (setup.first !== ROLE.HOST && setup.first !== ROLE.GUEST) {
-    throw new Error('Setup invalide: first.');
+    return 'Setup invalide: first.';
   }
+  return null;
 }
 
-function freezeState(state) {
-  return Object.freeze({
-    ...state,
-    lignes: Object.freeze(state.lignes.slice()),
-    jokerUsed: Object.freeze({ ...state.jokerUsed }),
-    jokerOff: Object.freeze(state.jokerOff.slice()),
-  });
+function copyState(state) {
+  return {
+    gameId: state.gameId,
+    lignes: cloneLines(state.lignes),
+    mode: state.mode,
+    tour: state.tour,
+    idx: state.idx,
+    prevHash: state.prevHash,
+    jokerUsed: { HOST: state.jokerUsed.HOST, GUEST: state.jokerUsed.GUEST },
+    jokerOff: state.jokerOff.slice(),
+    status: state.status,
+    winner: state.winner,
+    lastPlayer: state.lastPlayer
+  };
 }
