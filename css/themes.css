@@ -1,0 +1,2 @@
+/* Thème piloté par [data-theme] sur <html>. Voir tokens.css. */
+html[data-theme="light"] .brand__mark { background: var(--surface-2); }
