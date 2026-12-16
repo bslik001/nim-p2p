@@ -5,92 +5,84 @@
  * /history, /ranking, /settings, /about
  */
 
-const routes = [];
-let current = null;
-let beforeEachHook = null;
+var routes = [];
+var notFoundHandler = null;
 
 export function addRoute(pattern, handler) {
-  routes.push({ pattern, handler, keys: keysOf(pattern), re: toRegex(pattern) });
+  routes.push({ pattern: pattern, handler: handler });
 }
-
-export function beforeEach(fn) {
-  beforeEachHook = fn;
-}
-
-export function navigate(hash) {
-  if (!hash.startsWith('#')) hash = `#${hash}`;
-  if (location.hash === hash) {
-    void resolve();
-  } else {
-    location.hash = hash;
-  }
-}
-
-export function start() {
-  window.addEventListener('hashchange', () => { void resolve(); });
-  void resolve();
-}
-
-export function getCurrentRoute() {
-  return current;
-}
-
-function toRegex(pattern) {
-  const escaped = pattern
-    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/:([A-Za-z0-9_]+)/g, '([^/]+)');
-  return new RegExp(`^${escaped}$`);
-}
-
-function keysOf(pattern) {
-  const keys = [];
-  const re = /:([A-Za-z0-9_]+)/g;
-  let m;
-  while ((m = re.exec(pattern)) !== null) keys.push(m[1]);
-  return keys;
-}
-
-function parseHash() {
-  const raw = location.hash || '#/';
-  const path = raw.slice(1) || '/';
-  return path.startsWith('/') ? path : `/${path}`;
-}
-
-async function resolve() {
-  const path = parseHash();
-  let match = null;
-  for (const route of routes) {
-    const m = path.match(route.re);
-    if (m) {
-      const params = {};
-      route.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1] || ''); });
-      match = { route, params, path };
-      break;
-    }
-  }
-
-  if (!match) {
-    match = { route: { handler: notFoundHandler, pattern: '*', keys: [] }, params: {}, path };
-  }
-
-  if (beforeEachHook) {
-    const redirect = await beforeEachHook(match, current);
-    if (typeof redirect === 'string') {
-      navigate(redirect);
-      return;
-    }
-    if (redirect === false) return;
-  }
-
-  current = { path: match.path, params: match.params, pattern: match.route.pattern };
-  await match.route.handler(match.params, current);
-}
-
-let notFoundHandler = () => {
-  const root = document.getElementById('view-root');
-  if (root) root.textContent = 'Page introuvable.';
-};
 
 export function setNotFound(handler) {
   notFoundHandler = handler;
+}
+
+export function navigate(hash) {
+  if (hash.charAt(0) !== '#') {
+    hash = '#' + hash;
+  }
+  location.hash = hash;
+}
+
+export function start() {
+  window.addEventListener('hashchange', function () {
+    resolve();
+  });
+  resolve();
+}
+
+function parseHash() {
+  var raw = location.hash || '#/';
+  var path = raw.slice(1);
+  if (!path) path = '/';
+  if (path.charAt(0) !== '/') path = '/' + path;
+  return path;
+}
+
+function splitPath(path) {
+  var clean = path;
+  if (clean.length > 1 && clean.charAt(clean.length - 1) === '/') {
+    clean = clean.slice(0, -1);
+  }
+  var parts = clean.split('/');
+  // parts[0] est '' car le chemin commence par '/'
+  return parts;
+}
+
+function matchRoute(pattern, parts) {
+  var patternParts = splitPath(pattern);
+  if (patternParts.length !== parts.length) return null;
+
+  var params = {};
+  for (var i = 0; i < patternParts.length; i++) {
+    var pp = patternParts[i];
+    var value = parts[i];
+    if (pp.charAt(0) === ':') {
+      var name = pp.slice(1);
+      params[name] = decodeURIComponent(value || '');
+    } else if (pp !== value) {
+      return null;
+    }
+  }
+  return params;
+}
+
+function resolve() {
+  var path = parseHash();
+  var parts = splitPath(path);
+
+  for (var i = 0; i < routes.length; i++) {
+    var route = routes[i];
+    var params = matchRoute(route.pattern, parts);
+    if (params) {
+      route.handler(params);
+      return;
+    }
+  }
+
+  if (notFoundHandler) {
+    notFoundHandler(path);
+  } else {
+    var root = document.getElementById('view-root');
+    if (root) root.textContent = 'Page introuvable.';
+  }
 }

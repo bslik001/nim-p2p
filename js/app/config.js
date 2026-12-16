@@ -1,19 +1,9 @@
 /**
  * Paramètres centralisés (architecture §22).
  * Toute valeur sensible doit être lue depuis ce module.
- * Les bornes sont validées au chargement.
  */
 
-const LIMITS = Object.freeze({
-  MOVE_MS:      { def: 15000, min: 5000,  max: 120000 },
-  RECONNECT_MS: { def: 15000, min: 5000,  max: 120000 },
-  MIN_B:        { def: 3,     min: 3,     max: 3     }, // sujet: > 2
-  MAX_B:        { def: 9,     min: 8,     max: 20    }, // sujet: > 7
-  LIGNES_MIN:   { def: 3,     min: 3,     max: 3     },
-  LIGNES_MAX:   { def: 5,     min: 5,     max: 5     },
-});
-
-export const CONFIG = Object.freeze({
+export var CONFIG = {
   // Réseau / PeerJS
   PEER_PREFIX_USER: 'u-',
   PEER_PREFIX_ROOM: 'nim-',
@@ -24,10 +14,10 @@ export const CONFIG = Object.freeze({
   PEER_DEBUG: 1,
   PEER_LABEL: 'nim-v1',
   PROTOCOL_V: 1,
-  ICE_SERVERS: Object.freeze([
+  ICE_SERVERS: [
     { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:global.stun.twilio.com:3478' },
-  ]),
+    { urls: 'stun:global.stun.twilio.com:3478' }
+  ],
 
   // Partie
   MOVE_MS: 15000,
@@ -86,27 +76,28 @@ export const CONFIG = Object.freeze({
   // Versioning
   APP_VERSION: '0.1.0',
   DATA_VERSION: 1,
-  EXPORT_VERSION: 1,
-});
+  EXPORT_VERSION: 1
+};
 
 export function clampMoveMs(value) {
-  return clampInt(value, LIMITS.MOVE_MS.min, LIMITS.MOVE_MS.max, LIMITS.MOVE_MS.def);
+  return clampInt(value, 5000, 120000, 15000);
 }
 
 export function clampReconnectMs(value) {
-  return clampInt(value, LIMITS.RECONNECT_MS.min, LIMITS.RECONNECT_MS.max, LIMITS.RECONNECT_MS.def);
+  return clampInt(value, 5000, 120000, 15000);
 }
 
 export function clampInt(value, min, max, fallback) {
-  const n = Number(value);
+  var n = Number(value);
   if (!Number.isFinite(n)) return fallback;
-  const i = Math.trunc(n);
+  var i = Math.trunc(n);
   if (i < min || i > max) return fallback;
   return i;
 }
 
 export function validateConfig() {
-  const errors = [];
+  var errors = [];
+
   if (CONFIG.MIN_B < 3) errors.push('MIN_B doit être >= 3 (A1).');
   if (CONFIG.MAX_B < 8) errors.push('MAX_B doit être >= 8 (A1).');
   if (CONFIG.MIN_B > CONFIG.MAX_B) errors.push('MIN_B > MAX_B.');
@@ -115,10 +106,13 @@ export function validateConfig() {
   if (CONFIG.SCORE_DELTA !== 5) errors.push('SCORE_DELTA doit être 5.');
   if (CONFIG.FAST_MS !== 150) errors.push('FAST_MS doit être 150 (sujet).');
   if (CONFIG.MAX_SPECT > 50) errors.push('MAX_SPECT trop élevé.');
-  return Object.freeze({ ok: errors.length === 0, errors: Object.freeze(errors) });
+
+  return { ok: errors.length === 0, errors: errors };
 }
 
 export function graceNetMs(rttMs) {
-  const rtt = Number.isFinite(rttMs) && rttMs > 0 ? rttMs : 0;
-  return Math.max(CONFIG.GRACE_NET_MIN_MS, Math.round(CONFIG.GRACE_NET_FACTOR * rtt));
+  var rtt = Number.isFinite(rttMs) && rttMs > 0 ? rttMs : 0;
+  var value = Math.round(CONFIG.GRACE_NET_FACTOR * rtt);
+  if (value < CONFIG.GRACE_NET_MIN_MS) return CONFIG.GRACE_NET_MIN_MS;
+  return value;
 }
