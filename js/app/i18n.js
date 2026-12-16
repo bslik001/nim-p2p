@@ -4,41 +4,45 @@
  */
 import fr from '../../locales/fr.js';
 
-const catalogs = { fr };
-let currentLang = 'fr';
-const listeners = new Set();
+var catalogs = { fr: fr };
+var currentLang = 'fr';
 
-export function initI18n(lang = 'fr') {
-  currentLang = catalogs[lang] ? lang : 'fr';
+export function initI18n(lang) {
+  if (catalogs[lang]) {
+    currentLang = lang;
+  } else {
+    currentLang = 'fr';
+  }
   document.documentElement.lang = currentLang;
   return currentLang;
 }
 
 export function setLang(lang) {
-  initI18n(lang);
-  for (const fn of listeners) fn(currentLang);
-  return currentLang;
+  return initI18n(lang);
 }
 
 export function getLang() {
   return currentLang;
 }
 
-export function onLangChange(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
+export function t(key, vars) {
+  var dict = catalogs[currentLang] || catalogs.fr;
+  var text = dict[key];
 
-export function t(key, vars = {}) {
-  const dict = catalogs[currentLang] || catalogs.fr;
-  const fallback = catalogs.fr;
-  let out = dict[key] ?? fallback[key] ?? key;
-  for (const [k, v] of Object.entries(vars)) {
-    out = out.replaceAll(`{${k}}`, String(v));
+  if (text === undefined) {
+    text = catalogs.fr[key];
   }
-  return out;
-}
+  if (text === undefined) {
+    text = key;
+  }
 
-export function hasKey(key) {
-  return Object.hasOwn(catalogs.fr, key);
+  if (vars) {
+    var names = Object.keys(vars);
+    for (var i = 0; i < names.length; i++) {
+      var name = names[i];
+      text = text.split('{' + name + '}').join(String(vars[name]));
+    }
+  }
+
+  return text;
 }
