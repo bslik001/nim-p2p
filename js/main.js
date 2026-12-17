@@ -2,33 +2,77 @@ import { CONFIG, validateConfig } from './app/config.js';
 import { initI18n, t } from './app/i18n.js';
 import { addRoute, start as startRouter, setNotFound } from './app/router.js';
 import { setState } from './app/store.js';
+import { createRoom, joinRoom, closeSession, getSession } from './app/session.js';
+import { getProfile, saveProfile } from './storage/local.js';
 import { escapeHtml } from './utils/dom.js';
 import { renderLobby } from './ui/views/lobbyView.js';
 import { renderJoin } from './ui/views/joinView.js';
 import { renderRoom } from './ui/views/roomView.js';
+import { renderGame } from './ui/views/gameView.js';
+
+var cleanupView = null;
 
 function boot() {
   var cfg = validateConfig();
-  if (!cfg.ok) {
-    console.error('[config] invalide', cfg.errors);
-  }
+  if (!cfg.ok) console.error('[config] invalide', cfg.errors);
 
   var lang = initI18n('fr');
-  setState({ ui: { route: null, loading: false, banner: null, modal: null } });
+  var profile = getProfile();
+  if (!profile.peerId) {
+    profile.peerId = 'u-' + Math.random().toString(36).slice(2, 12).toUpperCase();
+    saveProfile(profile);
+  }
+  setState({ profile: profile, ui: { route: null, loading: false, banner: null, modal: null } });
 
   addRoute('/', function () {
-    mount(renderLobby);
+    mount(function (root) { renderLobby(root); });
     setActiveNav('lobby');
   });
+
+  addRoute('/room/new', function () {
+    var result = createRoom(profile);
+    if (!result.ok) {
+      mount(function (root) { renderError(root, result.reason); });
+      return;
+    }
+    location.hash = '#/room/' + encodeURIComponent(result.code);
+  });
+
   addRoute('/join/:code', function (params) {
-    mount(function (root) { renderJoin(root, params); });
+    mount(function (root) {
+      renderJoin(root, params, {
+        join: function (code, p) {
+          return joinRoom(code, p, 'JOIN');
+        }
+      });
+    });
     setActiveNav('lobby');
   });
+
   addRoute('/room/:code', function (params) {
-    mount(function (root) { renderRoom(root, params); });
+    var s = getSession();
+    if (!s.room || s.code !== params.code) {
+      mount(function (root) { renderError(root, 'Salon introuvable. Crée ou rejoins un salon depuis l\'accueil.'); });
+      return;
+    }
+    mount(function (root) {
+      return renderRoom(root, params, {
+        session: getSession,
+        leave: closeSession
+      });
+    });
     setActiveNav('lobby');
   });
-  addRoute('/game', function () { mount(renderPlaceholder('game', 'nav.play')); });
+
+  addRoute('/game', function () {
+    if (!getSession().game) {
+      mount(function (root) { renderError(root, 'Aucune partie en cours.'); });
+      return;
+    }
+    mount(function (root) { return renderGame(root, null, { session: getSession }); });
+    setActiveNav('lobby');
+  });
+
   addRoute('/end/:gameId', function () { mount(renderPlaceholder('end', 'end.review')); });
   addRoute('/arcade', function () { mount(renderPlaceholder('arcade', 'nav.arcade')); setActiveNav('arcade'); });
   addRoute('/tournament', function () { mount(renderPlaceholder('tournament', 'nav.tournaments')); setActiveNav('tournament'); });
@@ -58,18 +102,19 @@ function boot() {
 function mount(render) {
   var root = document.getElementById('view-root');
   if (!root) return;
-  render(root);
+  if (cleanupView) {
+    cleanupView();
+    cleanupView = null;
+  }
+  cleanupView = render(root) || null;
 }
 
 function setActiveNav(route) {
   var links = document.querySelectorAll('.main-nav__link');
   for (var i = 0; i < links.length; i++) {
     var link = links[i];
-    if (link.getAttribute('data-route') === route) {
-      link.classList.add('is-active');
-    } else {
-      link.classList.remove('is-active');
-    }
+    if (link.getAttribute('data-route') === route) link.classList.add('is-active');
+    else link.classList.remove('is-active');
   }
 }
 
@@ -79,9 +124,19 @@ function renderPlaceholder(name, titleKey) {
       '<section class="card">' +
         '<p class="kicker">' + escapeHtml(name) + '</p>' +
         '<h1 class="card__title">' + escapeHtml(t(titleKey)) + '</h1>' +
-        '<p class="muted mt-3">Écran en cours de construction (Sprint S5).</p>' +
+        '<p class="muted mt-3">Écran en cours de construction.</p>' +
       '</section>';
   };
+}
+
+function renderError(root, message) {
+  root.innerHTML =
+    '<section class="card">' +
+      '<p class="kicker">Erreur</p>' +
+      '<h1 class="card__title">Impossible de continuer</h1>' +
+      '<p class="muted mt-3">' + escapeHtml(message) + '</p>' +
+      '<a class="btn btn--primary mt-4" href="#/">Retour à l\'accueil</a>' +
+    '</section>';
 }
 
 function renderAbout(root) {
