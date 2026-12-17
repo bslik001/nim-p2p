@@ -1,66 +1,62 @@
-/* Charte Nim P2P — spec §7. Source unique des variables. */
+/* Charte graphique (maquettes Main/CharteComplements). */
 :root {
-  /* Couleurs (sombre par défaut) */
-  --bg: #1C211E;
-  --surface: #262D28;
-  --surface-2: #313A34;
-  --border: #38423B;
-  --text: #EEF2EC;
-  --text-muted: #A9B5AB;
-  --accent: #8BC34A;
-  --accent-text: #10200A;
-  --warn: #F0B429;
-  --warn-text: #1C1A08;
-  --danger: #EF6B5B;
-  --danger-text: #1C211E;
-  --stick: #D9B27C;
-  --stick-head: #D95C4A;
-  --focus: #B7E07A;
+  /* Couleurs */
+  --bg: #1c211e;
+  --bg-header: #171b18;
+  --surface: #262d28;
+  --surface-2: #313a34;
+  --border: #38423b;
+  --text: #eef2ec;
+  --text-muted: #a9b5ab;
+  --accent: #8bc34a;
+  --accent-text: #10200a;
+  --warn: #f0b429;
+  --warn-text: #1c1a08;
+  --danger: #ef6b5b;
+  --danger-text: #1c211e;
+  --stick: #d9b27c;
+  --focus: #8bc34a;
   --overlay: rgba(10, 12, 10, 0.6);
 
   /* Typo */
-  --font: "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --fs-page: 30px;
+  --font: Inter, system-ui, sans-serif;
+  --mono: ui-monospace, monospace;
+  --fs-page: 32px;
   --fs-section: 20px;
   --fs-body: 16px;
   --fs-small: 13px;
-  --lh: 1.45;
+  --lh: 1.4;
 
-  /* Espacements */
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
-
-  /* Rayons */
-  --r-sm: 6px; --r-btn: 10px; --r-card: 14px; --r-pill: 20px; --r-round: 999px;
-
-  /* Mouvement */
-  --t-fast: 120ms;
-  --t-med: 200ms;
-  --t-slow: 300ms;
+  /* Espacements / rayons */
+  --r-btn: 10px;
+  --r-card: 14px;
+  --r-pill: 20px;
+  --r-round: 50%;
 
   /* Layout */
-  --max-w: 1280px;
+  --max-w: 1200px;
   --header-h: 64px;
 }
 
 [data-theme="light"] {
-  --bg: #F4F6F2;
-  --surface: #FFFFFF;
-  --surface-2: #E4E9E1;
-  --border: #D5DCD2;
-  --text: #1C211E;
-  --text-muted: #55625A;
-  --accent: #3F6F12;
-  --accent-text: #FFFFFF;
-  --warn: #F0B429;
-  --warn-text: #1C1A08;
-  --danger: #B3382A;
-  --danger-text: #FFFFFF;
-  --stick: #C9954F;
-  --focus: #3F6F12;
+  --bg: #f4f6f2;
+  --bg-header: #e4e9e1;
+  --surface: #ffffff;
+  --surface-2: #e4e9e1;
+  --border: #d5dcd2;
+  --text: #1c211e;
+  --text-muted: #55625a;
+  --accent: #3f6f12;
+  --accent-text: #ffffff;
+  --warn: #f0b429;
+  --warn-text: #1c1a08;
+  --danger: #b3382a;
+  --danger-text: #ffffff;
+  --stick: #c9954f;
+  --focus: #3f6f12;
   --overlay: rgba(28, 33, 30, 0.35);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --t-fast: 0ms; --t-med: 0ms; --t-slow: 0ms; }
+  * { transition: none !important; animation: none !important; }
 }

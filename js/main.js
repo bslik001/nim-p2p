@@ -2,83 +2,152 @@ import { CONFIG, validateConfig } from './app/config.js';
 import { initI18n, t } from './app/i18n.js';
 import { addRoute, start as startRouter, setNotFound } from './app/router.js';
 import { setState } from './app/store.js';
+import { createRoom, joinRoom, closeSession, getSession } from './app/session.js';
+import { getProfile, saveProfile } from './storage/local.js';
+import { escapeHtml } from './utils/dom.js';
+import { renderLobby } from './ui/views/lobbyView.js';
+import { renderJoin } from './ui/views/joinView.js';
+import { renderRoom } from './ui/views/roomView.js';
+import { renderGame } from './ui/views/gameView.js';
+
+var cleanupView = null;
 
 function boot() {
   var cfg = validateConfig();
-  if (!cfg.ok) {
-    console.error('[config] invalide', cfg.errors);
-  }
+  if (!cfg.ok) console.error('[config] invalide', cfg.errors);
 
   var lang = initI18n('fr');
-  setState({ ui: { route: null, loading: false, banner: null, modal: null } });
+  var profile = getProfile();
+  if (!profile.peerId) {
+    profile.peerId = 'u-' + Math.random().toString(36).slice(2, 12).toUpperCase();
+    saveProfile(profile);
+  }
+  setState({ profile: profile, ui: { route: null, loading: false, banner: null, modal: null } });
 
-  // Routes placeholders (écrans branchés progressivement S5+).
-  addRoute('/', renderPlaceholder('lobby', 'lobby.title'));
-  addRoute('/join/:code', renderPlaceholder('join', 'lobby.join'));
-  addRoute('/room/:code', renderPlaceholder('room', 'room.code'));
-  addRoute('/game', renderPlaceholder('game', 'nav.play'));
-  addRoute('/end/:gameId', renderPlaceholder('end', 'end.review'));
-  addRoute('/arcade', renderPlaceholder('arcade', 'nav.arcade'));
-  addRoute('/tournament', renderPlaceholder('tournament', 'nav.tournaments'));
-  addRoute('/tournament/:code', renderPlaceholder('tournament', 'nav.tournaments'));
-  addRoute('/replay', renderPlaceholder('replay', 'nav.replay'));
-  addRoute('/dashboard', renderPlaceholder('dashboard', 'nav.stats'));
-  addRoute('/history', renderPlaceholder('history', 'nav.history'));
-  addRoute('/ranking', renderPlaceholder('ranking', 'nav.ranking'));
-  addRoute('/settings', renderPlaceholder('settings', 'nav.settings'));
+  addRoute('/', function () {
+    mount(function (root) { renderLobby(root); });
+    setActiveNav('lobby');
+  });
+
+  addRoute('/room/new', function () {
+    var result = createRoom(profile);
+    if (!result.ok) {
+      mount(function (root) { renderError(root, result.reason); });
+      return;
+    }
+    location.hash = '#/room/' + encodeURIComponent(result.code);
+  });
+
+  addRoute('/join/:code', function (params) {
+    mount(function (root) {
+      renderJoin(root, params, {
+        join: function (code, p) {
+          return joinRoom(code, p, 'JOIN');
+        }
+      });
+    });
+    setActiveNav('lobby');
+  });
+
+  addRoute('/room/:code', function (params) {
+    var s = getSession();
+    if (!s.room || s.code !== params.code) {
+      mount(function (root) { renderError(root, 'Salon introuvable. Crée ou rejoins un salon depuis l\'accueil.'); });
+      return;
+    }
+    mount(function (root) {
+      return renderRoom(root, params, {
+        session: getSession,
+        leave: closeSession
+      });
+    });
+    setActiveNav('lobby');
+  });
+
+  addRoute('/game', function () {
+    if (!getSession().game) {
+      mount(function (root) { renderError(root, 'Aucune partie en cours.'); });
+      return;
+    }
+    mount(function (root) { return renderGame(root, null, { session: getSession }); });
+    setActiveNav('lobby');
+  });
+
+  addRoute('/end/:gameId', function () { mount(renderPlaceholder('end', 'end.review')); });
+  addRoute('/arcade', function () { mount(renderPlaceholder('arcade', 'nav.arcade')); setActiveNav('arcade'); });
+  addRoute('/tournament', function () { mount(renderPlaceholder('tournament', 'nav.tournaments')); setActiveNav('tournament'); });
+  addRoute('/tournament/:code', function () { mount(renderPlaceholder('tournament', 'nav.tournaments')); setActiveNav('tournament'); });
+  addRoute('/replay', function () { mount(renderPlaceholder('replay', 'nav.replay')); setActiveNav('replay'); });
+  addRoute('/dashboard', function () { mount(renderPlaceholder('dashboard', 'nav.stats')); setActiveNav('dashboard'); });
+  addRoute('/history', function () { mount(renderPlaceholder('history', 'nav.history')); });
+  addRoute('/ranking', function () { mount(renderPlaceholder('ranking', 'nav.ranking')); });
+  addRoute('/settings', function () { mount(renderPlaceholder('settings', 'nav.settings')); });
   addRoute('/about', renderAbout);
 
   setNotFound(function () {
-    mount(
-      '<section class="card">' +
-        '<p class="card__kicker">404</p>' +
-        '<h1 class="card__title">' + escapeHtml(t('404.title')) + '</h1>' +
-        '<p class="muted mt-2"><a class="btn btn--primary" href="#/">' + escapeHtml(t('common.back')) + '</a></p>' +
-      '</section>'
-    );
+    mount(function (root) {
+      root.innerHTML =
+        '<section class="card">' +
+          '<p class="kicker">404</p>' +
+          '<h1 class="card__title">' + escapeHtml(t('404.title')) + '</h1>' +
+          '<p class="muted mt-2"><a class="btn btn--primary" href="#/">' + escapeHtml(t('common.back')) + '</a></p>' +
+        '</section>';
+    });
   });
 
   startRouter();
   console.info('[nim] boot v' + CONFIG.APP_VERSION + ' (' + lang + ')');
 }
 
+function mount(render) {
+  var root = document.getElementById('view-root');
+  if (!root) return;
+  if (cleanupView) {
+    cleanupView();
+    cleanupView = null;
+  }
+  cleanupView = render(root) || null;
+}
+
+function setActiveNav(route) {
+  var links = document.querySelectorAll('.main-nav__link');
+  for (var i = 0; i < links.length; i++) {
+    var link = links[i];
+    if (link.getAttribute('data-route') === route) link.classList.add('is-active');
+    else link.classList.remove('is-active');
+  }
+}
+
 function renderPlaceholder(name, titleKey) {
-  return function () {
-    mount(
+  return function (root) {
+    root.innerHTML =
       '<section class="card">' +
-        '<p class="card__kicker">' + escapeHtml(name) + '</p>' +
+        '<p class="kicker">' + escapeHtml(name) + '</p>' +
         '<h1 class="card__title">' + escapeHtml(t(titleKey)) + '</h1>' +
-        '<p class="muted mt-3">Écran en cours de construction (Sprint S5).</p>' +
-      '</section>'
-    );
+        '<p class="muted mt-3">Écran en cours de construction.</p>' +
+      '</section>';
   };
 }
 
-function renderAbout() {
-  mount(
+function renderError(root, message) {
+  root.innerHTML =
     '<section class="card">' +
-      '<p class="card__kicker">À propos</p>' +
+      '<p class="kicker">Erreur</p>' +
+      '<h1 class="card__title">Impossible de continuer</h1>' +
+      '<p class="muted mt-3">' + escapeHtml(message) + '</p>' +
+      '<a class="btn btn--primary mt-4" href="#/">Retour à l\'accueil</a>' +
+    '</section>';
+}
+
+function renderAbout(root) {
+  root.innerHTML =
+    '<section class="card">' +
+      '<p class="kicker">À propos</p>' +
       '<h1 class="card__title">Nim P2P</h1>' +
       '<p class="mt-3">Jeu de Nim en pair-à-pair. Aucune donnée de partie n\'est envoyée à un serveur applicatif.</p>' +
       '<p class="muted mt-3">La mise en relation utilise PeerJS (signalisation publique) ; les données de jeu transitent ensuite directement entre les deux navigateurs.</p>' +
       '<p class="muted small mt-3">Version ' + escapeHtml(CONFIG.APP_VERSION) + '</p>' +
-    '</section>'
-  );
-}
-
-function mount(html) {
-  var root = document.getElementById('view-root');
-  if (!root) return;
-  root.innerHTML = html;
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .split('&').join('&amp;')
-    .split('<').join('&lt;')
-    .split('>').join('&gt;')
-    .split('"').join('&quot;')
-    .split("'").join('&#39;');
+    '</section>';
 }
 
 boot();
