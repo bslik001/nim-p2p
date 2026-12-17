@@ -13,6 +13,14 @@ var INDEXES = {
   tournaments: { date: 'date' }
 };
 
+/** Clé primaire de chaque magasin (archi §14.2). */
+var KEY_PATHS = {
+  games: 'gameId',
+  scoreHistory: 'id',
+  directory: 'peerId',
+  tournaments: 'tournamentId'
+};
+
 export function openDB() {
   return new Promise(function (resolve, reject) {
     if (typeof indexedDB === 'undefined' || !indexedDB) {
@@ -26,7 +34,10 @@ export function openDB() {
         var name = STORES[i];
         var store = db.objectStoreNames.contains(name)
           ? req.transaction.objectStore(name)
-          : db.createObjectStore(name, { keyPath: name === 'scoreHistory' ? 'id' : (name === 'directory' ? 'peerId' : undefined), autoIncrement: name === 'scoreHistory' });
+          : db.createObjectStore(name, {
+              keyPath: KEY_PATHS[name],
+              autoIncrement: name === 'scoreHistory'
+            });
         var idx = INDEXES[name];
         for (var key in idx) {
           if (Object.prototype.hasOwnProperty.call(idx, key) && !store.indexNames.contains(key)) {
@@ -81,4 +92,12 @@ export function getByIndex(storeName, indexName, key) {
 
 export function count(storeName) {
   return run(storeName, 'readonly', function (store) { return store.count(); });
+}
+
+export function del(storeName, key) {
+  return run(storeName, 'readwrite', function (store) { return store.delete(key); });
+}
+
+export function clear(storeName) {
+  return run(storeName, 'readwrite', function (store) { return store.clear(); });
 }
