@@ -206,3 +206,35 @@
   .game { grid-template-columns: 1fr; }
   .game-actions { flex-wrap: wrap; }
 }
+
+/* Tableau de bord (maquette Statistiques.dc.html) */
+.dashboard { max-width: 1100px; }
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.stat-tile {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card);
+  padding: 18px; display: flex; flex-direction: column; gap: 6px; text-align: center;
+}
+.stat-tile__value { font: 700 30px var(--mono); color: var(--accent); }
+.stat-tile__label { color: var(--text-muted); font-size: var(--fs-small); }
+.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.chart-card { padding: 20px; }
+.chart-card--wide { grid-column: 1 / -1; }
+.chart-box { height: 260px; margin-top: 16px; position: relative; }
+.chart-card--wide .chart-box { height: 220px; }
+
+@media (max-width: 900px) {
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .chart-grid { grid-template-columns: 1fr; }
+  .chart-card--wide { grid-column: auto; }
+}
+
+/* Replay / revue coup par coup (§15.3) */
+.replay { max-width: 1100px; }
+.replay-review { padding: 20px; }
+.replay-meta { color: var(--text-muted); }
+.replay-boards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.replay-nav { display: flex; gap: 10px; flex-wrap: wrap; }
+#replay-counter { font-family: var(--mono); }
+@media (max-width: 900px) {
+  .replay-boards { grid-template-columns: 1fr; }
+}
