@@ -48,4 +48,12 @@ Voir `docs/dossier_architecture_nim_p2p.md` (§5) et `docs/plan_projet_nim_p2p.m
 - Chart.js — `vendor/chart.umd.js` (voir `vendor/VERSIONS.md`)
 
 ## Documentation
-Les documents de conception (besoins, cahier des charges, architecture, UML, spec UI, plan, journal) sont conservés localement dans `docs/` et ne sont pas versionnés sur le dépôt distant.
+- `docs/expression_des_besoins_nim_p2p.md`
+- `docs/cahier_des_charges_nim_p2p.md`
+- `docs/dossier_architecture_nim_p2p.md`
+- `docs/dossier_conception_uml_nim_p2p.md`
+- `docs/specification_interface_nim_p2p.md`
+- `docs/plan_projet_nim_p2p.md`
+- `docs/decisions_verrouillees.md`
+- `docs/contrats_modules.md`
+- `docs/journal.md`
