@@ -39,6 +39,7 @@ export function createRoom(profile) {
     code: code,
     role: 'HOST',
     profile: profile,
+    heartbeat: true,
     forced: typeof profile.forcedMode === 'string' ? { mode: profile.forcedMode, jokerOff: ['HOST'] } : { mode: null, jokerOff: [] },
     onStart: onGameStart,
     onState: function () { emit('session:room', { code: code }); }
@@ -71,6 +72,7 @@ export function joinRoom(code, profile, intent) {
     code: code,
     role: current.role,
     profile: profile,
+    heartbeat: true,
     onStart: onGameStart,
     onState: function () { emit('session:room', { code: code }); }
   });
@@ -96,14 +98,20 @@ function onGameStart(payload, localState) {
     opponentId: current.opponentId,
     seed: payload.seed,
     gameId: payload.game,
-    state: localState
+    state: localState,
+    moveMs: payload.config ? payload.config.moveMs : undefined,
+    getRtt: function () { return current.room && current.room.state().rttMs ? current.room.state().rttMs : 0; },
+    autoEnabled: true
   });
   emit('session:gameStart', { payload: payload, role: current.role });
 }
 
 export function closeSession() {
   if (current.game) current.game.destroy();
-  if (current.room) current.room.leave();
+  if (current.room) {
+    current.room.leave();
+    current.room.close();
+  }
   if (current.transport) current.transport.close();
   current = {
     code: null, role: null, transport: null, room: null, game: null,
