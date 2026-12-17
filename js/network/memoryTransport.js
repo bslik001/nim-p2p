@@ -1,8 +1,8 @@
 /**
- * Transport local en mémoire : deux transports dans la même page s'échangent
+ * Transport local en mémoire : plusieurs nœuds dans la même page s'échangent
  * des messages (tests/intégration UI sans PeerJS).
  */
-export function createMemoryPair(idA, idB) {
+export function createMemoryNetwork() {
   var nodes = {};
 
   function makeNode(id) {
@@ -20,12 +20,20 @@ export function createMemoryPair(idA, idB) {
       receive: function (from, message) {
         if (this._onMessage) this._onMessage(from, message);
       },
-      close: function () {}
+      close: function () { delete nodes[id]; }
     };
   }
 
-  nodes[idA] = makeNode(idA);
-  nodes[idB] = makeNode(idB);
+  return {
+    node: function (id) {
+      if (!nodes[id]) nodes[id] = makeNode(id);
+      return nodes[id];
+    },
+    ids: function () { return Object.keys(nodes); }
+  };
+}
 
-  return { a: nodes[idA], b: nodes[idB] };
+export function createMemoryPair(idA, idB) {
+  var net = createMemoryNetwork();
+  return { a: net.node(idA), b: net.node(idB) };
 }
