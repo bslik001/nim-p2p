@@ -14,6 +14,22 @@ export function randomCode(prefix, length) {
   return prefix + out;
 }
 
+/** Hex aléatoire sécurisé pour les graines (contexte HTTPS/localhost). */
+export function randomHex(byteLength) {
+  var bytes = new Uint8Array(byteLength);
+  if (globalThis.crypto && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (var j = 0; j < bytes.length; j++) bytes[j] = Math.floor(Math.random() * 256);
+  }
+  var out = '';
+  for (var i = 0; i < bytes.length; i++) {
+    var h = bytes[i].toString(16);
+    out += h.length < 2 ? '0' + h : h;
+  }
+  return out.toUpperCase();
+}
+
 export function isRoomCode(code) {
   return /^nim-[A-Z0-9]{6}$/.test(String(code || ''));
 }
@@ -28,7 +44,7 @@ export function isTournamentCode(code) {
  */
 export function openRoomPeer(code, options) {
   var opts = options || {};
-  if (!Peer) {
+  if (typeof Peer === 'undefined' || !Peer) {
     return { error: 'PeerJS indisponible' };
   }
 
@@ -37,20 +53,27 @@ export function openRoomPeer(code, options) {
     config: { iceServers: CONFIG.ICE_SERVERS }
   });
 
+  var connections = {};
+
   var api = {
     peer: peer,
     id: code,
     open: function () { return Promise.resolve(); },
-    send: function (connection, message) {
-      if (connection && connection.open) {
-        connection.send(serialize(message));
+    send: function (toPeerId, message) {
+      var conn = connections[toPeerId];
+      if (conn && conn.open) {
+        conn.send(serialize(message));
+        return true;
       }
+      return false;
     },
     onMessage: function (cb) {
       peer.on('connection', function (conn) {
+        connections[conn.peer] = conn;
         conn.on('data', function (data) {
           cb(conn.peer, parse(data));
         });
+        conn.on('close', function () { delete connections[conn.peer]; });
         if (opts.onConnection) opts.onConnection(conn);
       });
     },
