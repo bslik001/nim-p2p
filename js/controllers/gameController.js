@@ -6,8 +6,10 @@
 import { CONFIG } from '../app/config.js';
 import { on, off, emit } from '../app/eventBus.js';
 import { envelope } from '../network/protocol.js';
+import { createClock } from '../network/clock.js';
 import { otherPlayer, legalMove, applyMove, applyJoker, STATUS, EVENT_KIND } from '../domain/rules.js';
 import { fingerprint, verifyEvent } from '../domain/integrity.js';
+import { createSuspectTracker } from '../domain/suspect.js';
 
 export function createGameController(options) {
   var o = options || {};
@@ -18,11 +20,25 @@ export function createGameController(options) {
   var opponentId = o.opponentId;
   var seed = o.seed || '';
   var onState = o.onState || function () {};
+  var moveMs = o.moveMs || CONFIG.MOVE_MS;
+  var getRtt = o.getRtt || function () { return 0; };
   var seq = 0;
   var seen = {};
   var pendingAck = {};
   var turnStart = now();
+  var lastSentAt = null;
+  var suspect = createSuspectTracker();
   var listener = null;
+  var clock = createClock({
+    onExpire: function () {
+      if (state.status !== STATUS.RUNNING) return;
+      if (state.local.tour === role) {
+        auto();
+      } else {
+        send('SYNC_REQUEST', { fromIdx: state.local.idx + 1 });
+      }
+    }
+  });
 
   var state = {
     game: o.gameId || '',
@@ -34,6 +50,8 @@ export function createGameController(options) {
     incident: null,
     lastTempsMs: null
   };
+
+  if (o.autoEnabled === true) clock.start(moveMs);
 
   function now() {
     return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
@@ -79,7 +97,7 @@ export function createGameController(options) {
       idx: idx,
       kind: kind,
       joueur: role,
-      tempsMs: Math.max(0, Math.round(now() - turnStart)),
+      tempsMs: Number.isFinite(opts.tempsMs) ? opts.tempsMs : Math.max(0, Math.round(now() - turnStart)),
       auto: !!opts.auto
     };
     if (kind === EVENT_KIND.MOVE) {
@@ -102,12 +120,14 @@ export function createGameController(options) {
     seen[idx] = evt.hash;
     pendingAck[idx] = { hash: evt.hash, ok: false };
     send('EVENT', evt);
+    lastSentAt = now();
+    if (o.autoEnabled === true) clock.start(moveMs);
     emit('game:event', { code: code, event: evt, role: role });
     publish();
     return { ok: true, event: evt };
   }
 
-  async function handleEvent(from, msg) {
+  async function handleEvent(from, msg, obsMs) {
     var e = msg.p || {};
     var expectedIdx = state.local.idx + 1;
     var player = otherPlayer(role);
@@ -164,9 +184,37 @@ export function createGameController(options) {
     state.events.push(e);
     seen[e.idx] = e.hash;
     turnStart = now();
+    if (o.autoEnabled === true) clock.start(moveMs);
+
+    var check = suspect.observe({
+      joueur: player,
+      tempsMs: e.tempsMs,
+      obsMs: obsMs,
+      rttMs: getRtt(),
+      auto: e.auto
+    });
+    if (check.warn) {
+      state.incident = 'SUSPECT_WARNING';
+      emit('game:suspect', { code: code, streak: check.streak });
+    }
+    if (check.invalid) {
+      state.status = STATUS.INVALIDATED;
+      state.incident = 'GAME_INVALIDATED';
+      send('GAME_INVALIDATED', { motif: 'FAST_MOVES' });
+      emit('game:invalidated', { code: code, motif: 'FAST_MOVES' });
+    }
+
     ack(e.idx, e.hash);
     emit('game:event', { code: code, event: e, role: player });
     publish();
+  }
+
+  function auto() {
+    var lines = state.local.lignes;
+    var best = -1;
+    for (var i = 0; i < lines.length; i++) if (best < 0 || lines[i] > lines[best]) best = i;
+    if (best < 0) return Promise.resolve({ ok: false, reason: 'NO_STICKS' });
+    return makeEvent(EVENT_KIND.MOVE, { ligne: best, qte: 1 }, { auto: true });
   }
 
   listener = function (evt) {
@@ -175,7 +223,8 @@ export function createGameController(options) {
     if (!msg || msg.room !== code || msg.game !== state.game) return;
     if (detail.from === selfId) return;
     if (msg.t === 'EVENT') {
-      Promise.resolve(handleEvent(detail.from, msg)).catch(function (err) {
+      var obs = lastSentAt === null ? null : now() - lastSentAt;
+      Promise.resolve(handleEvent(detail.from, msg, obs)).catch(function (err) {
         reject(0, 'HANDLE_ERROR:' + String(err));
       });
       return;
@@ -198,6 +247,22 @@ export function createGameController(options) {
       publish();
       return;
     }
+    if (msg.t === 'PAUSE') {
+      state.status = STATUS.PAUSED;
+      state.local.status = STATUS.PAUSED;
+      clock.pause();
+      emit('net:paused', { code: code, who: (msg.p || {}).who });
+      publish();
+      return;
+    }
+    if (msg.t === 'RESUME') {
+      state.status = STATUS.RUNNING;
+      state.local.status = STATUS.RUNNING;
+      clock.resume();
+      emit('net:resumed', { code: code });
+      publish();
+      return;
+    }
     if (msg.t === 'RESIGN' || msg.t === 'FORFEIT') {
       state.status = STATUS.FORFEIT;
       state.winner = role;
@@ -212,18 +277,39 @@ export function createGameController(options) {
     role: role,
     state: function () { return state; },
     events: function () { return state.events.slice(); },
-    play: function (move) { return makeEvent(EVENT_KIND.MOVE, move, {}); },
-    auto: function () {
-      var lines = state.local.lignes;
-      var best = -1;
-      for (var i = 0; i < lines.length; i++) if (best < 0 || lines[i] > lines[best]) best = i;
-      if (best < 0) return Promise.resolve({ ok: false, reason: 'NO_STICKS' });
-      return makeEvent(EVENT_KIND.MOVE, { ligne: best, qte: 1 }, { auto: true });
-    },
+    play: function (move, opts) { return makeEvent(EVENT_KIND.MOVE, move, opts || {}); },
+    auto: auto,
     joker: function () { return makeEvent(EVENT_KIND.JOKER, null, {}); },
     ackStatus: function (idx) { return pendingAck[idx] ? pendingAck[idx].ok : null; },
+    remainingMs: function () { return clock.remaining(); },
+    pause: function () {
+      if (role !== 'HOST') return false;
+      var deadline = Date.now() + moveMs;
+      state.status = STATUS.PAUSED;
+      state.local.status = STATUS.PAUSED;
+      clock.pause();
+      send('PAUSE', { who: role, deadline: deadline, remainingMs: clock.remaining() });
+      publish();
+      return true;
+    },
+    resume: function () {
+      if (role !== 'HOST') return false;
+      state.status = STATUS.RUNNING;
+      state.local.status = STATUS.RUNNING;
+      clock.resume();
+      send('RESUME', {});
+      publish();
+      return true;
+    },
+    forfeit: function (loser, reason) {
+      send('FORFEIT', { loser: loser, reason: reason || 'TIMEOUT' });
+      state.status = STATUS.FORFEIT;
+      state.winner = role;
+      publish();
+    },
     sendRaw: function (type, payload) { return send(type, payload); },
     destroy: function () {
+      clock.stop();
       if (listener) off('room:message', listener);
     }
   };
