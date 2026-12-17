@@ -9,6 +9,7 @@ import { renderLobby } from './ui/views/lobbyView.js';
 import { renderJoin } from './ui/views/joinView.js';
 import { renderRoom } from './ui/views/roomView.js';
 import { renderGame } from './ui/views/gameView.js';
+import { renderDashboard } from './ui/views/dashboardView.js';
 
 var cleanupView = null;
 
@@ -78,7 +79,10 @@ function boot() {
   addRoute('/tournament', function () { mount(renderPlaceholder('tournament', 'nav.tournaments')); setActiveNav('tournament'); });
   addRoute('/tournament/:code', function () { mount(renderPlaceholder('tournament', 'nav.tournaments')); setActiveNav('tournament'); });
   addRoute('/replay', function () { mount(renderPlaceholder('replay', 'nav.replay')); setActiveNav('replay'); });
-  addRoute('/dashboard', function () { mount(renderPlaceholder('dashboard', 'nav.stats')); setActiveNav('dashboard'); });
+  addRoute('/dashboard', function () {
+    mount(function (root) { return renderDashboard(root); });
+    setActiveNav('dashboard');
+  });
   addRoute('/history', function () { mount(renderPlaceholder('history', 'nav.history')); });
   addRoute('/ranking', function () { mount(renderPlaceholder('ranking', 'nav.ranking')); });
   addRoute('/settings', function () { mount(renderPlaceholder('settings', 'nav.settings')); });
