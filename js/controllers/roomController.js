@@ -6,6 +6,7 @@
 import { CONFIG, clampMoveMs, clampReconnectMs } from '../app/config.js';
 import { emit } from '../app/eventBus.js';
 import { envelope, validateEnvelope, parseMessage } from '../network/protocol.js';
+import { createHeartbeat } from '../network/heartbeat.js';
 import { randomHex, randomCode } from '../network/peerClient.js';
 import { generateGame, ROLE } from '../domain/board.js';
 import { createInitialState } from '../domain/rules.js';
@@ -31,6 +32,15 @@ export function createRoomController(options) {
   var startHash = null;
   var violations = {};
   var inRate = {};
+  var heartbeat = createHeartbeat({
+    intervalMs: CONFIG.PING_MS,
+    maxMiss: CONFIG.PING_MISS,
+    send: function (p) { send('PING', p, isHost() && guestId ? guestId : code); },
+    onLost: function () {
+      emit('net:peerLost', { code: code, role: role });
+      publish();
+    }
+  });
 
   var state = {
     code: code,
@@ -172,6 +182,7 @@ export function createRoomController(options) {
           participants: state.participants,
           gameId: gameId
         }, from);
+        if (o.heartbeat === true && newRole === 'GUEST') heartbeat.start();
         broadcastRoom();
         return;
 
@@ -184,6 +195,7 @@ export function createRoomController(options) {
         if (p.room && p.room.config) state.config = p.room.config;
         if (p.room && p.room.status) state.status = p.room.status;
         if (Array.isArray(p.participants)) state.participants = p.participants;
+        if (o.heartbeat === true && role === ROLE.GUEST) heartbeat.start();
         publish();
         return;
 
@@ -290,6 +302,7 @@ export function createRoomController(options) {
         return;
 
       case 'PONG':
+        heartbeat.pong();
         if (Number.isFinite(p.t)) {
           state.rttMs = Math.max(0, Date.now() - p.t);
           publish();
@@ -390,6 +403,6 @@ export function createRoomController(options) {
       }
       publish();
     },
-    close: function () { transport.close(); }
+    close: function () { heartbeat.stop(); transport.close(); }
   };
 }
