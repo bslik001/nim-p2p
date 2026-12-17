@@ -105,7 +105,8 @@ export function openRoomPeer(code, options) {
 /** Visiteur : son propre identifiant u-…, il se connecte au salon. */
 export function openGuestPeer(peerId, targetCode, options) {
   if (!available()) return { error: 'PeerJS indisponible' };
-  var api = wrapPeer(new Peer(peerId, peerOptions()), Object.assign({ incoming: false }, options || {}));
+  var opts = Object.assign({ incoming: false }, options || {});
+  var api = wrapPeer(new Peer(peerId, peerOptions()), opts);
   api.peer.on('open', function () {
     api.connect(targetCode);
   });
@@ -129,10 +130,3 @@ function parse(raw) {
     return null;
   }
 }
-JS
-bash scripts/check-conformite.sh | tail -2 && node --input-type=module -e "
-globalThis.document={getElementById:()=>null};
-const { run } = await import('./tests/runner.js');
-for (const f of ['config','prng','board','rules','protocol','integrity','storage','room','game']) await import('./tests/'+f+'.test.js');
-const r = await run(); console.log((r.length-r.filter(x=>!x.ok).length)+'/'+r.length+' OK');
-"
