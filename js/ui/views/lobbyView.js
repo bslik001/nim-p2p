@@ -1,7 +1,9 @@
 import { t } from '../../app/i18n.js';
+import { getProfile } from '../../storage/local.js';
 import { escapeHtml } from '../../utils/dom.js';
 
 export function renderLobby(container) {
+  var profile = getProfile();
   container.innerHTML =
     '<div class="lobby">' +
       '<section class="card lobby__main">' +
@@ -33,10 +35,10 @@ export function renderLobby(container) {
 
       '<aside class="lobby__side">' +
         '<div class="card profile-card">' +
-          '<span class="avatar avatar--lg" id="lobby-avatar">A</span>' +
+          '<span class="avatar avatar--lg" id="lobby-avatar">' + escapeHtml(profile.avatar || 'A') + '</span>' +
           '<div>' +
-            '<p class="profile-card__name" id="lobby-pseudo">Alice</p>' +
-            '<p class="muted" id="lobby-score">Score 1200 · 0 partie</p>' +
+            '<p class="profile-card__name" id="lobby-pseudo">' + escapeHtml(profile.pseudo) + '</p>' +
+            '<p class="muted" id="lobby-score">Score ' + escapeHtml(profile.score) + ' · 0 partie</p>' +
           '</div>' +
         '</div>' +
 
