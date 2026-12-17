@@ -69,3 +69,20 @@ export async function reveal(seed, salt, expectedCommit) {
   var actual = await commit(seed, salt);
   return { ok: actual === String(expectedCommit).toUpperCase(), hash: actual };
 }
+
+/** Graine partagée (archi §8.4) : SHA-256(seedHost|seedGuest|gameId) -> 32 hex. */
+export async function deriveSeed(seedHost, seedGuest, gameId) {
+  var input = String(seedHost) + '|' + String(seedGuest) + '|' + String(gameId);
+  var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return toHex(new Uint8Array(digest));
+}
+
+/** Empreinte du plateau annoncé, comparée par l'adversaire (§8.4). */
+export async function boardHash(payload) {
+  var input = [
+    payload.game, payload.seed, (payload.board || []).join(','),
+    payload.mode, payload.first, (payload.forced && payload.forced.mode) || '-'
+  ].join('|');
+  var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return toHex(new Uint8Array(digest).slice(0, 8));
+}
