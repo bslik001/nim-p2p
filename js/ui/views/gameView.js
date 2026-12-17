@@ -9,8 +9,6 @@ export function renderGame(container, params, ctx) {
   var profile = getProfile();
   var settings = getSettings();
   var moveMs = settings.moveMs || 15000;
-  var turnStart = Date.now();
-  var autoDone = false;
   var selection = { ligne: -1, qte: 0 };
 
   function other() {
@@ -18,7 +16,7 @@ export function renderGame(container, params, ctx) {
   }
 
   function timerText() {
-    var left = Math.max(0, moveMs - (Date.now() - turnStart));
+    var left = Math.max(0, game.remainingMs());
     var sec = Math.ceil(left / 1000);
     return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
   }
@@ -115,8 +113,6 @@ export function renderGame(container, params, ctx) {
   function onState() { draw(); }
 
   function onEvent(detail) {
-    turnStart = Date.now();
-    autoDone = false;
     selection = { ligne: -1, qte: 0 };
     draw();
   }
@@ -156,11 +152,6 @@ export function renderGame(container, params, ctx) {
     var b = container.querySelector('#opponent-timer');
     if (a) a.textContent = timerText();
     if (b) b.textContent = timerText();
-    var st = game.state();
-    if (st.status === 'EN_COURS' && st.local.tour === s.role && !autoDone && Date.now() - turnStart >= moveMs) {
-      autoDone = true;
-      game.auto();
-    }
   }, 200);
 
   draw();
