@@ -15,7 +15,8 @@ var TERMINAL = { TERMINEE: true, FORFAIT: true, INVALIDEE: true, ABANDON: true }
 var ctx = null;
 var saved = {};
 
-function onStart(e) {
+function onStart(evt) {
+  var e = (evt && evt.detail) || {};
   ctx = {
     payload: e.payload,
     role: e.role,
@@ -23,8 +24,9 @@ function onStart(e) {
   };
 }
 
-function onState(e) {
-  if (!ctx || !e || !e.state) return;
+function onState(evt) {
+  var e = (evt && evt.detail) || {};
+  if (!ctx || !e.state) return;
   if (!TERMINAL[e.state.status]) return;
 
   var gameId = e.game;
@@ -48,8 +50,8 @@ function onState(e) {
     mode: ctx.payload ? ctx.payload.mode : 'CLASSIQUE',
     board: ctx.payload ? ctx.payload.board : [],
     events: st.events,
-    winner: st.winner,
-    status: st.status,
+    winner: e.state.winner != null ? e.state.winner : st.winner,
+    status: e.state.status,
     finalHash: st.lastHash,
     myRole: ctx.role,
     hostId: host.id || session.code,
