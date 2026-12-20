@@ -30,17 +30,18 @@ Application web de **Jeu de Nim décentralisée (P2P)** : deux navigateurs s'aff
 ```bash
 bash scripts/check-conformite.sh
 python3 -m http.server 8000       # tests navigateur : http://localhost:8000/tests/
-node --input-type=module -e "globalThis.document={getElementById:()=>null}; const {run}=await import('./tests/runner.js'); for (const f of ['config','prng','board','rules','protocol','integrity','storage']) await import('./tests/'+f+'.test.js'); const r=await run(); console.log(r.length-r.filter(x=>!x.ok).length+'/'+r.length+' OK');"
+node --input-type=module -e "globalThis.document={getElementById:()=>null}; const {run}=await import('./tests/runner.js'); for (const f of ['config','prng','board','rules','protocol','integrity','storage','room','game','domainExtra','resilience','replay','repos','stats','replayUi','arcade','botOpponent','tournament','result']) await import('./tests/'+f+'.test.js'); const r=await run(); console.log(r.length-r.filter(x=>!x.ok).length+'/'+r.length+' OK');"
 ```
 
 ## Modules livrés (J1)
 | Couche | Fichiers | Responsable |
 |---|---|---|
-| Socle | `js/app/*`, `js/main.js`, `index.html` | M1 |
-| UI Lobby / Accès / Salon | `js/ui/views/*`, `css/*` | M4/M5 |
-| Protocole & transport | `js/network/*` | M3 |
-| Moteur, empreintes, score | `js/domain/*` | M2 |
-| Stockage local & IndexedDB | `js/storage/*` | M6 |
+| Socle (routes, bus, session, i18n) | `js/app/*`, `js/main.js`, `index.html` | M1 |
+| Moteur, empreintes, score, replay | `js/domain/*` | M2 |
+| Protocole, transport PeerJS, signalement Arcade | `js/network/*` | M3 |
+| Vues (Lobby, Salon, Partie, Arcade, Tournoi, Dashboard, Replay, Historique, Classement, Paramètres, Fin) | `js/ui/views/*`, `js/ui/charts.js`, `css/*` | M4/M5 |
+| Contrôleurs (room, game, tournament, arcade, bot, replay, stats, résultat) | `js/controllers/*` | M1/M3/M5 |
+| Stockage local & IndexedDB (`nimdb` v1) | `js/storage/*` | M6 |
 
  Les contrats détaillés entre modules sont tenus à jour dans `docs/contrats_modules.md` (document local).
 
@@ -53,9 +54,16 @@ python3 -m http.server 8000
 # puis ouvrir http://localhost:8000
 ```
 
+## Tests & conformité
+- **122 tests** : `bash scripts/check-conformite.sh` → `== OK ==` (WebRTC direct, fetch/XHR, import dynamique, CDN, scripts inline, vendors).
+- Suites : config, prng, board, rules, protocol, integrity, storage, room, game, domainExtra, resilience, replay, repos, stats, replayUi, arcade, botOpponent, tournament, result.
+- Navigateur : `http://localhost:8000/tests/` (le `file://` casse les modules ES et `crypto.subtle`).
+
 ## Démonstration
 - Utiliser **deux navigateurs différents** (ou un profil privé), jamais 2 onglets du même navigateur (`localStorage` partagé).
 - Tester sur 2 réseaux (Wi-Fi + hot-spot) pour la connexion P2P.
+- Déroulé conseillé : créer un salon → rejoindre avec le code → lancer → jouer → écran Fin → Replay ; puis Arcade (défi) et un tournoi à 4.
+- Prévoir un hot-spot : si le réseau de l'école bloque le signalling PeerJS, la connexion P2P échoue côté `peerClient`.
 
 ## Structure
 Voir `docs/dossier_architecture_nim_p2p.md` (§5) et `docs/plan_projet_nim_p2p.md`.
