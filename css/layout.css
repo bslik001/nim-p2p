@@ -238,3 +238,33 @@
 @media (max-width: 900px) {
   .replay-boards { grid-template-columns: 1fr; }
 }
+
+/* Arcade : échelle et carte animée (§13.3) */
+.arcade { max-width: 1100px; }
+.arcade-map-host { width: 100%; overflow: hidden; }
+.arcade-map { width: 100%; height: auto; display: block; }
+.arcade-map__path { stroke: var(--border); stroke-width: 3; stroke-dasharray: 6 8; }
+.arcade-map__node { fill: var(--surface-2); stroke: var(--border); stroke-width: 3; }
+.arcade-map__node.is-current { fill: var(--accent); stroke: var(--accent); }
+.arcade-map__label { fill: var(--text-muted); font: 12px var(--mono); }
+.arcade-map__pion { fill: var(--warn); stroke: var(--bg); stroke-width: 2; }
+.arcade-names { display: flex; flex-wrap: wrap; gap: 8px; }
+.arcade-name {
+  border: 1px solid var(--border); border-radius: var(--r-pill); padding: 4px 12px;
+  font-size: var(--fs-small); color: var(--text-muted);
+}
+.arcade-name.is-current { border-color: var(--accent); color: var(--text); }
+.arcade-current { font: 700 20px var(--mono); color: var(--accent); }
+
+/* Écrans Tournoi / Paramètres / Historique / Classement / Fin */
+.tournament, .settings, .history, .ranking, .end { max-width: 1100px; }
+.player-row-list { display: flex; flex-direction: column; gap: 8px; }
+
+.bracket { display: flex; gap: 24px; overflow-x: auto; padding-bottom: 8px; }
+.bracket__round { display: flex; flex-direction: column; gap: 12px; min-width: 180px; }
+.bracket__name { color: var(--text-muted); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: .06em; }
+.bracket__match { border: 1px solid var(--border); border-radius: var(--r-btn); overflow: hidden; background: var(--surface); }
+.bracket__slot { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; }
+.bracket__slot + .bracket__slot { border-top: 1px solid var(--border); }
+.bracket__slot.is-winner { background: rgba(139,195,74,0.14); }
+.bracket__slot--empty { color: var(--text-muted); }

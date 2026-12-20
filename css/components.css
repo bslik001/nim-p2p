@@ -158,3 +158,39 @@
   .grid-2 { grid-template-columns: 1fr; }
   .page-title { font-size: 28px; }
 }
+
+/* Tables, filtres et contrôles supplémentaires (maquettes Historique/Classement) */
+.table-card { padding: 16px; }
+.table-scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.table th, .table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.table th { color: var(--text-muted); font-weight: 600; }
+.table tr.is-self { background: rgba(139,195,74,0.08); }
+.table-actions { white-space: nowrap; }
+
+.link-btn {
+  background: none; border: 0; padding: 2px 6px; cursor: pointer;
+  color: var(--accent); font-size: var(--fs-small); text-decoration: none;
+}
+.link-btn:hover { text-decoration: underline; }
+.link-btn--danger { color: var(--danger); }
+a.link-btn { display: inline-block; }
+
+.filter-row, .pagination { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn.is-active { border-color: var(--accent); color: var(--accent); }
+
+.check-row { display: flex; align-items: center; gap: 8px; margin-right: 20px; cursor: pointer; }
+.check-row input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+.size-grid { display: grid; gap: 10px; }
+.radio-card {
+  display: flex; flex-direction: column; gap: 4px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--r-btn); padding: 12px 14px;
+  background: var(--surface);
+}
+.radio-card.is-selected { border-color: var(--accent); }
+.radio-card input { position: absolute; opacity: 0; pointer-events: none; }
+.radio-card__title { font-weight: 600; }
+.radio-card__detail { color: var(--text-muted); font-size: var(--fs-small); }
+
+select.input { appearance: auto; }
