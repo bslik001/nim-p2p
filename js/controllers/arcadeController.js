@@ -1,0 +1,148 @@
+/**
+ * Mode Arcade (archi §13) : échelle locale, défi P2P, repli sur le bot,
+ * progression après victoire. Le score reste local et auto-déclaré.
+ */
+import { CONFIG } from '../app/config.js';
+import { KEYS, read, write, getProfile, saveProfile } from '../storage/local.js';
+import { applyScore, forcedModeForScore } from '../domain/scoring.js';
+
+export function buildLadder(profile, pool, max) {
+  var base = Number(profile && profile.score) || CONFIG.SCORE_START;
+  var limit = Number.isInteger(max) && max > 0 ? max : 5;
+  var list = Array.isArray(pool) ? pool : [];
+  var chosen = [];
+
+  for (var i = 0; i < list.length && chosen.length < limit; i++) {
+    var p = list[i];
+    if (!p || !p.peerId) continue;
+    var score = Number(p.score);
+    if (!Number.isFinite(score) || score <= base) score = base + (chosen.length + 1) * CONFIG.SCORE_DELTA;
+    chosen.push({
+      peerId: String(p.peerId).slice(0, 32),
+      pseudo: String(p.pseudo || 'Adversaire').slice(0, 20),
+      score: score
+    });
+  }
+
+  chosen.sort(function (a, b) { return a.score - b.score; });
+  var nextScore = chosen.length ? chosen[chosen.length - 1].score : base;
+  for (var j = chosen.length; j < limit; j++) {
+    nextScore += CONFIG.SCORE_DELTA;
+    chosen.push({
+      peerId: null,
+      pseudo: 'Adversaire ' + (j + 1),
+      score: nextScore
+    });
+  }
+  return chosen;
+}
+
+export function loadArcade() {
+  var s = read(KEYS.arcade, null);
+  if (!s || typeof s !== 'object' || !Array.isArray(s.ladder) || !s.ladder.length) return null;
+  return s;
+}
+
+export function saveArcade(state) {
+  return write(KEYS.arcade, {
+    peerId: state.peerId || '',
+    ladder: state.ladder,
+    index: state.index
+  });
+}
+
+export function resetArcade() {
+  return write(KEYS.arcade, null);
+}
+
+export function createArcadeController(options) {
+  var o = options || {};
+  var profile = o.profile || getProfile();
+  var stored = o.ladder ? null : loadArcade();
+  var ladder = stored && stored.ladder.length
+    ? stored.ladder
+    : buildLadder(profile, o.pool || [], o.max || 5);
+  var index = stored ? clampIndex(stored.index, ladder.length) : 0;
+  var signaling = o.signaling || null;
+
+  function state() {
+    return {
+      peerId: profile.peerId,
+      ladder: ladder.slice(),
+      index: index,
+      current: ladder[index] || null,
+      forced: forcedModeForScore(profile.score)
+    };
+  }
+
+  function current() { return ladder[index] || null; }
+
+  async function search() {
+    var opponent = current();
+    if (!opponent || !opponent.peerId || !signaling) {
+      return { bot: true, opponent: opponent };
+    }
+
+    var start = index;
+    var max = Math.min(CONFIG.ARCADE_TRIES, ladder.length - index);
+    for (var i = 0; i < max; i++) {
+      var candidate = ladder[start + i];
+      if (!candidate.peerId) break;
+      var result = await signaling.challenge(candidate.peerId, profile);
+      if (result.ok) {
+        index = start + i;
+        saveArcade(state());
+        return { bot: false, opponent: candidate, code: result.code, from: result.from };
+      }
+    }
+    return { bot: true, opponent: opponent };
+  }
+
+  function recordOutcome(result, usedBot) {
+    var delta = 0;
+    if (!usedBot) {
+      var next = applyScore(profile.score, result);
+      delta = next.delta;
+      profile.score = next.score;
+      saveProfile(profile);
+    }
+
+    var advanced = false;
+    if ((result === 'WIN' || result === 'FORFEIT_WIN') && index < ladder.length - 1) {
+      index += 1;
+      advanced = true;
+    }
+    saveArcade(state());
+    return {
+      advanced: advanced,
+      delta: delta,
+      score: profile.score,
+      index: index,
+      forced: forcedModeForScore(profile.score)
+    };
+  }
+
+  function reset() {
+    ladder = buildLadder(profile, o.pool || [], o.max || 5);
+    index = 0;
+    saveArcade(state());
+    return state();
+  }
+
+  return {
+    state: state,
+    current: current,
+    search: search,
+    recordOutcome: recordOutcome,
+    reset: reset
+  };
+}
+
+function clampIndex(value, length) {
+  var n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  var i = Math.trunc(n);
+  if (i < 0) return 0;
+  if (i >= length) return length - 1;
+  return i;
+}
