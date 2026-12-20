@@ -11,6 +11,7 @@ import { createBotOpponent } from '../controllers/botOpponent.js';
 import { generateGame } from '../domain/board.js';
 import { createInitialState } from '../domain/rules.js';
 import { createTransportStub } from '../network/transport.js';
+import { createTournamentController, installTournamentHandler } from '../controllers/tournamentController.js';
 
 var current = {
   code: null,
@@ -19,6 +20,7 @@ var current = {
   room: null,
   game: null,
   bot: null,
+  tournament: null,
   selfId: null,
   opponentId: null,
   status: 'idle',
@@ -36,7 +38,7 @@ export function createRoom(profile) {
   }
 
   current = {
-    code: code, role: 'HOST', transport: transport, room: null, game: null, bot: null,
+    code: code, role: 'HOST', transport: transport, room: null, game: null, bot: null, tournament: null,
     selfId: code, opponentId: null, status: 'connecting', error: null
   };
   current.room = createRoomController({
@@ -68,6 +70,7 @@ export function joinRoom(code, profile, intent) {
     room: null,
     game: null,
     bot: null,
+    tournament: null,
     selfId: selfId,
     opponentId: code,
     status: 'connecting',
@@ -113,6 +116,7 @@ function onGameStart(payload, localState) {
 }
 
 export function closeSession() {
+  if (current.tournament) current.tournament.leave();
   if (current.bot) current.bot.stop();
   if (current.game) current.game.destroy();
   if (current.room) {
@@ -121,7 +125,7 @@ export function closeSession() {
   }
   if (current.transport) current.transport.close();
   current = {
-    code: null, role: null, transport: null, room: null, game: null, bot: null,
+    code: null, role: null, transport: null, room: null, game: null, bot: null, tournament: null,
     selfId: null, opponentId: null, status: 'idle', error: null
   };
 }
@@ -180,4 +184,55 @@ export async function startBotGame(profile, options) {
 
 export function newGameId() {
   return 'G-' + randomHex(4);
+}
+
+/** Tournoi (archi §12) : le Maître de salon porte le code tnm-…. */
+export function createTournament(profile, size) {
+  var code = randomCode(CONFIG.PEER_PREFIX_TOURNAMENT, CONFIG.CODE_LEN_ROOM);
+  var transport = openRoomPeer(code, { onStatus: function (s) { current.status = s; } });
+  if (transport.error) {
+    current.error = transport.error;
+    return { ok: false, reason: current.error };
+  }
+  var ctrl = createTournamentController({
+    transport: transport,
+    code: code,
+    role: 'HOST',
+    profile: profile,
+    size: size,
+    onState: function () { emit('session:tournament', { code: code }); }
+  });
+  installTournamentHandler(ctrl, transport);
+  current = {
+    code: code, role: 'HOST', transport: transport, room: null, game: null, bot: null, tournament: null,
+    tournament: ctrl, selfId: code, opponentId: null, status: 'connecting', error: null
+  };
+  return { ok: true, code: code };
+}
+
+export function joinTournament(code, profile) {
+  if (!/^tnm-[A-Z0-9]{6}$/.test(String(code || ''))) {
+    return { ok: false, reason: 'INVALID_CODE' };
+  }
+  var selfId = randomCode(CONFIG.PEER_PREFIX_USER, CONFIG.CODE_LEN_USER);
+  var transport = openGuestPeer(selfId, code, { onStatus: function (s) { current.status = s; } });
+  if (transport.error) {
+    current.error = transport.error;
+    return { ok: false, reason: current.error };
+  }
+  var ctrl = createTournamentController({
+    transport: transport,
+    code: code,
+    role: 'PLAYER',
+    profile: Object.assign({}, profile, { peerId: selfId }),
+    onState: function () { emit('session:tournament', { code: code }); },
+    onRefused: function (reason) { emit('session:tournamentRefused', { reason: reason }); }
+  });
+  installTournamentHandler(ctrl, transport);
+  current = {
+    code: code, role: 'PLAYER', transport: transport, room: null, game: null, bot: null,
+    tournament: ctrl, selfId: selfId, opponentId: null, status: 'connecting', error: null
+  };
+  ctrl.join();
+  return { ok: true, code: code };
 }

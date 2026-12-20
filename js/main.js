@@ -12,6 +12,11 @@ import { renderRoom } from './ui/views/roomView.js';
 import { renderGame } from './ui/views/gameView.js';
 import { renderDashboard } from './ui/views/dashboardView.js';
 import { renderReplay } from './ui/views/replayView.js';
+import { renderTournament } from './ui/views/tournamentView.js';
+import { renderSettings } from './ui/views/settingsView.js';
+import { renderHistory } from './ui/views/historyView.js';
+import { renderRanking } from './ui/views/rankingView.js';
+import { renderEnd } from './ui/views/endView.js';
 
 var cleanupView = null;
 
@@ -76,7 +81,9 @@ function boot() {
     setActiveNav('lobby');
   });
 
-  addRoute('/end/:gameId', function () { mount(renderPlaceholder('end', 'end.review')); });
+  addRoute('/end/:gameId', function (params) {
+    mount(function (root) { return renderEnd(root, params); });
+  });
   addRoute('/arcade', function () {
     mount(function (root) {
       return renderArcade(root, null, {
@@ -92,8 +99,14 @@ function boot() {
     });
     setActiveNav('arcade');
   });
-  addRoute('/tournament', function () { mount(renderPlaceholder('tournament', 'nav.tournaments')); setActiveNav('tournament'); });
-  addRoute('/tournament/:code', function () { mount(renderPlaceholder('tournament', 'nav.tournaments')); setActiveNav('tournament'); });
+  addRoute('/tournament', function () {
+    mount(function (root) { return renderTournament(root); });
+    setActiveNav('tournament');
+  });
+  addRoute('/tournament/:code', function () {
+    mount(function (root) { return renderTournament(root); });
+    setActiveNav('tournament');
+  });
   addRoute('/replay', function () {
     mount(function (root) { return renderReplay(root); });
     setActiveNav('replay');
@@ -102,9 +115,15 @@ function boot() {
     mount(function (root) { return renderDashboard(root); });
     setActiveNav('dashboard');
   });
-  addRoute('/history', function () { mount(renderPlaceholder('history', 'nav.history')); });
-  addRoute('/ranking', function () { mount(renderPlaceholder('ranking', 'nav.ranking')); });
-  addRoute('/settings', function () { mount(renderPlaceholder('settings', 'nav.settings')); });
+  addRoute('/history', function () {
+    mount(function (root) { return renderHistory(root); });
+  });
+  addRoute('/ranking', function () {
+    mount(function (root) { return renderRanking(root); });
+  });
+  addRoute('/settings', function () {
+    mount(function (root) { return renderSettings(root); });
+  });
   addRoute('/about', renderAbout);
 
   setNotFound(function () {
