@@ -255,3 +255,16 @@
 }
 .arcade-name.is-current { border-color: var(--accent); color: var(--text); }
 .arcade-current { font: 700 20px var(--mono); color: var(--accent); }
+
+/* Écrans Tournoi / Paramètres / Historique / Classement / Fin */
+.tournament, .settings, .history, .ranking, .end { max-width: 1100px; }
+.player-row-list { display: flex; flex-direction: column; gap: 8px; }
+
+.bracket { display: flex; gap: 24px; overflow-x: auto; padding-bottom: 8px; }
+.bracket__round { display: flex; flex-direction: column; gap: 12px; min-width: 180px; }
+.bracket__name { color: var(--text-muted); font-size: var(--fs-small); text-transform: uppercase; letter-spacing: .06em; }
+.bracket__match { border: 1px solid var(--border); border-radius: var(--r-btn); overflow: hidden; background: var(--surface); }
+.bracket__slot { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; }
+.bracket__slot + .bracket__slot { border-top: 1px solid var(--border); }
+.bracket__slot.is-winner { background: rgba(139,195,74,0.14); }
+.bracket__slot--empty { color: var(--text-muted); }
