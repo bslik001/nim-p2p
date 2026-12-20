@@ -25,24 +25,7 @@ Application web de **Jeu de Nim décentralisée (P2P)** : deux navigateurs s'aff
 ## Preuves de conformité (à maintenir)
 - `grep -R "RTCPeerConnection" js/` → vide (PeerJS isolé dans `js/network/peerClient.js`).
 - `grep -R "fetch(\|XMLHttpRequest" js/` → vide.
-- `scripts/check-conformite.sh` rejoue ces contrôles : WebRTC direct, fetch/XHR, import dynamique, CDN, scripts inline, présence des vendors.
-
-```bash
-bash scripts/check-conformite.sh
-python3 -m http.server 8000       # tests navigateur : http://localhost:8000/tests/
-node --input-type=module -e "globalThis.document={getElementById:()=>null}; const {run}=await import('./tests/runner.js'); for (const f of ['config','prng','board','rules','protocol','integrity','storage']) await import('./tests/'+f+'.test.js'); const r=await run(); console.log(r.length-r.filter(x=>!x.ok).length+'/'+r.length+' OK');"
-```
-
-## Modules livrés (J1)
-| Couche | Fichiers | Responsable |
-|---|---|---|
-| Socle | `js/app/*`, `js/main.js`, `index.html` | M1 |
-| UI Lobby / Accès / Salon | `js/ui/views/*`, `css/*` | M4/M5 |
-| Protocole & transport | `js/network/*` | M3 |
-| Moteur, empreintes, score | `js/domain/*` | M2 |
-| Stockage local & IndexedDB | `js/storage/*` | M6 |
-
- Les contrats détaillés entre modules sont tenus à jour dans `docs/contrats_modules.md` (document local).
+- `scripts/check-conformite.sh` rejoue ces contrôles.
 
 ## Installation locale
 `crypto.subtle` (empreintes) exige un contexte sécurisé : **HTTPS ou `http://localhost`**.
@@ -65,4 +48,12 @@ Voir `docs/dossier_architecture_nim_p2p.md` (§5) et `docs/plan_projet_nim_p2p.m
 - Chart.js — `vendor/chart.umd.js` (voir `vendor/VERSIONS.md`)
 
 ## Documentation
-Les documents de conception (besoins, cahier des charges, architecture, UML, spec UI, plan, journal) sont conservés localement dans `docs/` et ne sont pas versionnés sur le dépôt distant.
+- `docs/expression_des_besoins_nim_p2p.md`
+- `docs/cahier_des_charges_nim_p2p.md`
+- `docs/dossier_architecture_nim_p2p.md`
+- `docs/dossier_conception_uml_nim_p2p.md`
+- `docs/specification_interface_nim_p2p.md`
+- `docs/plan_projet_nim_p2p.md`
+- `docs/decisions_verrouillees.md`
+- `docs/contrats_modules.md`
+- `docs/journal.md`
