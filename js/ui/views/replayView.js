@@ -3,6 +3,13 @@ import { escapeHtml } from '../../utils/dom.js';
 import { createReplayController } from '../../controllers/replayController.js';
 
 /** Tous les textes importés passent par textContent : jamais d'HTML injecté. */
+var pendingGame = null;
+
+/** Permet à l'historique de charger une partie dans la revue. */
+export function setReplayGame(game) {
+  pendingGame = game || null;
+}
+
 function el(tag, className, text) {
   var node = document.createElement(tag);
   if (className) node.className = className;
@@ -144,6 +151,13 @@ export function renderReplay(container) {
   document.addEventListener('keydown', onKey);
 
   draw();
+
+  if (pendingGame) {
+    var game = pendingGame;
+    pendingGame = null;
+    filenameEl.textContent = (game.gameId || 'partie') + '.json';
+    ctrl.loadText(JSON.stringify(game), filenameEl.textContent);
+  }
 
   return function () {
     ctrl.destroy();
