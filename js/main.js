@@ -17,6 +17,7 @@ import { renderSettings } from './ui/views/settingsView.js';
 import { renderHistory } from './ui/views/historyView.js';
 import { renderRanking } from './ui/views/rankingView.js';
 import { renderEnd } from './ui/views/endView.js';
+import { installResultWatcher } from './app/resultWatcher.js';
 
 var cleanupView = null;
 
@@ -137,6 +138,7 @@ function boot() {
     });
   });
 
+  installResultWatcher();
   startRouter();
   console.info('[nim] boot v' + CONFIG.APP_VERSION + ' (' + lang + ')');
 }

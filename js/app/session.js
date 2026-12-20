@@ -161,7 +161,7 @@ export async function startBotGame(profile, options) {
   if (current.transport) current.transport.close();
 
   current = {
-    code: code, role: 'HOST', transport: transport, room: null, game: null, bot: bot,
+    code: code, role: 'HOST', transport: transport, room: null, game: null, bot: bot, tournament: null,
     selfId: (profile && profile.peerId) || 'u-LOCAL', opponentId: botId,
     status: 'open', error: null
   };
