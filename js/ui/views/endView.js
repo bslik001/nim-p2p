@@ -44,8 +44,9 @@ export function renderEnd(container, params, ctx) {
     }
     var avg = times.length ? (times.reduce(function (a, b) { return a + b; }, 0) / times.length / 1000) : 0;
 
-    var scoreBefore = scoreRows.length ? scoreRows[0].score : null;
-    var scoreAfter = scoreRows.length ? scoreRows[scoreRows.length - 1].score : null;
+    var lastRow = scoreRows.length ? scoreRows[scoreRows.length - 1] : null;
+    var scoreBefore = lastRow ? lastRow.score - lastRow.delta : null;
+    var scoreAfter = lastRow ? lastRow.score : null;
     var delta = scoreRows.length
       ? scoreRows.reduce(function (a, b) { return a + b.delta; }, 0) : 0;
 
