@@ -59,7 +59,7 @@ python3 -m http.server 8000
 - Suites : config, prng, board, rules, protocol, integrity, storage, room, game, domainExtra, resilience, replay, repos, stats, replayUi, arcade, botOpponent, tournament, result.
 - Navigateur : `http://localhost:8000/tests/` (le `file://` casse les modules ES et `crypto.subtle`).
 
-## Vérification (18 déc.)
+## Vérification (20 déc.)
 **Automatique** — `123 tests` verts (`node` + `tests/runner.js`) et `scripts/check-conformite.sh` → `== OK ==`.
 
 **Spike deux navigateurs** (Chrome headless, deux profils distincts, serveur local, PeerJS réel) : **9/9**
