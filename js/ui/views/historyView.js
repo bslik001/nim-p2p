@@ -1,0 +1,144 @@
+import { t } from '../../app/i18n.js';
+import { escapeHtml } from '../../utils/dom.js';
+import { listGames, deleteGame } from '../../storage/gameRepo.js';
+import { toCsv } from '../../domain/replayFormat.js';
+import { download } from '../../utils/files.js';
+import { setReplayGame } from './replayView.js';
+
+var PAGE_SIZE = 10;
+var FILTERS = [
+  { id: 'all', label: 'Toutes', test: function () { return true; } },
+  { id: 'win', label: 'Victoires', test: function (g, role) { return g.resultat.vainqueur === role; } },
+  { id: 'lose', label: 'Défaites', test: function (g, role) { return g.resultat.vainqueur !== role; } },
+  { id: 'arcade', label: 'Arcade', test: function (g) { return !!g.arcade; } },
+  { id: 'tournament', label: 'Tournoi', test: function (g) { return !!g.tournoi; } }
+];
+
+export function renderHistory(container) {
+  container.innerHTML =
+    '<div class="history">' +
+      '<h1 class="page-title">' + escapeHtml(t('history.title')) + '</h1>' +
+      '<div class="filter-row mt-4" id="history-filters"></div>' +
+      '<p class="muted small mt-3">Les parties invalidées n\'entrent pas dans les statistiques.</p>' +
+      '<div class="mt-4" id="history-list"></div>' +
+      '<div class="pagination mt-4" id="history-pagination"></div>' +
+    '</div>';
+
+  var listEl = container.querySelector('#history-list');
+  var pageEl = container.querySelector('#history-pagination');
+  var filterEl = container.querySelector('#history-filters');
+  var filter = 'all';
+  var page = 0;
+  var games = [];
+
+  filterEl.innerHTML = FILTERS.map(function (f) {
+    return '<button class="btn btn--secondary' + (f.id === filter ? ' is-active' : '') + '" data-filter="' + f.id + '" type="button">' + f.label + '</button>';
+  }).join('');
+
+  filterEl.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-filter]') : null;
+    if (!btn) return;
+    filter = btn.getAttribute('data-filter');
+    page = 0;
+    Array.prototype.forEach.call(filterEl.querySelectorAll('[data-filter]'), function (b) {
+      b.classList.toggle('is-active', b.getAttribute('data-filter') === filter);
+    });
+    render();
+  });
+
+  function roleOf(game) {
+    var players = Array.isArray(game.joueurs) ? game.joueurs : [];
+    for (var i = 0; i < players.length; i++) {
+      if (players[i] && players[i].role === 'HOST') return 'HOST';
+    }
+    return 'HOST';
+  }
+
+  function filtered() {
+    var def = FILTERS.filter(function (f) { return f.id === filter; })[0] || FILTERS[0];
+    return games.filter(function (g) { return def.test(g, roleOf(g)); });
+  }
+
+  function render() {
+    var rows = filtered();
+    if (!rows.length) {
+      listEl.innerHTML = '<section class="card"><p class="muted">' + escapeHtml(t('lobby.empty')) + '</p></section>';
+      pageEl.innerHTML = '';
+      return;
+    }
+    var pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    if (page >= pages) page = pages - 1;
+    var slice = rows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+
+    listEl.innerHTML = '<section class="card table-card"><div class="table-scroll"><table class="table">' +
+      '<thead><tr><th>Date</th><th>Adversaire</th><th>Mode</th><th>Résultat</th><th>Contexte</th><th>Actions</th></tr></thead>' +
+      '<tbody>' +
+      slice.map(function (g) {
+        var role = roleOf(g);
+        var won = g.resultat.vainqueur === role;
+        var opponent = (g.joueurs || []).filter(function (p) { return p.role !== role; })[0];
+        var context = g.arcade ? 'Arcade' : (g.tournoi ? 'Tournoi' : 'Salon');
+        var label = g.resultat.type === 'INVALIDEE' ? 'Invalidée'
+          : (g.resultat.type === 'FORFAIT' ? 'Forfait' : (won ? 'Victoire' : 'Défaite'));
+        return '<tr>' +
+          '<td class="mono small">' + escapeHtml(String(g.date || '').slice(0, 16).replace('T', ' ')) + '</td>' +
+          '<td>' + escapeHtml((opponent && opponent.pseudo) || '—') + '</td>' +
+          '<td>' + escapeHtml(g.modeInitial || '—') + '</td>' +
+          '<td>' + escapeHtml(label) + '</td>' +
+          '<td>' + context + '</td>' +
+          '<td class="table-actions">' +
+            '<button class="link-btn" data-replay="' + escapeHtml(g.gameId) + '" type="button">Revoir</button>' +
+            '<button class="link-btn" data-json="' + escapeHtml(g.gameId) + '" type="button">.json</button>' +
+            '<button class="link-btn" data-csv="' + escapeHtml(g.gameId) + '" type="button">.csv</button>' +
+            '<button class="link-btn link-btn--danger" data-del="' + escapeHtml(g.gameId) + '" type="button">Suppr.</button>' +
+          '</td>' +
+          '</tr>';
+      }).join('') +
+      '</tbody></table></div></section>' +
+      '<p class="muted small mt-3">' + rows.length + ' partie(s) · page ' + (page + 1) + ' / ' + pages + '</p>';
+
+    pageEl.innerHTML =
+      '<button class="btn btn--secondary" id="hist-prev" type="button"' + (page === 0 ? ' disabled' : '') + '>Précédent</button>' +
+      '<button class="btn btn--secondary" id="hist-next" type="button"' + (page >= pages - 1 ? ' disabled' : '') + '>Suivant</button>';
+
+    var prev = pageEl.querySelector('#hist-prev');
+    var next = pageEl.querySelector('#hist-next');
+    if (prev) prev.addEventListener('click', function () { page -= 1; render(); });
+    if (next) next.addEventListener('click', function () { page += 1; render(); });
+
+    listEl.addEventListener('click', onRowClick);
+  }
+
+  function findGame(id) {
+    return games.filter(function (g) { return g.gameId === id; })[0];
+  }
+
+  function onRowClick(e) {
+    var target = e.target;
+    var id = target.getAttribute && (target.getAttribute('data-replay') || target.getAttribute('data-json') ||
+      target.getAttribute('data-csv') || target.getAttribute('data-del'));
+    if (!id) return;
+    var game = findGame(id);
+    if (!game) return;
+
+    if (target.hasAttribute('data-replay')) {
+      setReplayGame(game);
+      location.hash = '#/replay';
+    } else if (target.hasAttribute('data-json')) {
+      download(game.gameId + '.json', JSON.stringify(game, null, 2));
+    } else if (target.hasAttribute('data-csv')) {
+      download(game.gameId + '.csv', toCsv(game), 'text/csv;charset=utf-8');
+    } else if (target.hasAttribute('data-del')) {
+      deleteGame(game.gameId).then(load);
+    }
+  }
+
+  function load() {
+    return listGames().then(function (rows) {
+      games = rows || [];
+      render();
+    });
+  }
+
+  load();
+}
