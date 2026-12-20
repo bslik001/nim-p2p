@@ -49,14 +49,38 @@ function peerOptions() {
 function wrapPeer(peer, opts) {
   var options = opts || {};
   var connections = {};
+  // File d'attente : le premier HELLO part avant que la connexion WebRTC ne s'ouvre.
+  var pending = {};
+  var PENDING_MAX = 64;
+
+  function flush(peerId) {
+    var queue = pending[peerId];
+    if (!queue) return;
+    delete pending[peerId];
+    for (var i = 0; i < queue.length; i++) sendRaw(peerId, queue[i]);
+  }
+
+  function sendRaw(peerId, serialized) {
+    var conn = connections[peerId];
+    if (conn && conn.open) {
+      conn.send(serialized);
+      return true;
+    }
+    return false;
+  }
 
   function track(conn) {
     connections[conn.peer] = conn;
     conn.on('data', function (data) {
       if (options.onMessage) options.onMessage(conn.peer, parse(data));
     });
+    conn.on('open', function () {
+      flush(conn.peer);
+      if (options.onConnection) options.onConnection(conn);
+    });
     conn.on('close', function () { delete connections[conn.peer]; });
-    if (options.onConnection) options.onConnection(conn);
+    conn.on('error', function () { delete connections[conn.peer]; });
+    if (conn.open) flush(conn.peer);
   }
 
   if (options.incoming !== false) {
@@ -68,12 +92,12 @@ function wrapPeer(peer, opts) {
     id: peer.id,
     open: function () { return Promise.resolve(); },
     send: function (toPeerId, message) {
-      var conn = connections[toPeerId];
-      if (conn && conn.open) {
-        conn.send(serialize(message));
-        return true;
-      }
-      return false;
+      var serialized = serialize(message);
+      if (sendRaw(toPeerId, serialized)) return true;
+      var queue = pending[toPeerId] || (pending[toPeerId] = []);
+      if (queue.length >= PENDING_MAX) queue.shift();
+      queue.push(serialized);
+      return true;
     },
     connections: connections,
     onMessage: function (cb) { options.onMessage = cb; },
