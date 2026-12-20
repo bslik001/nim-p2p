@@ -2,7 +2,8 @@ import { CONFIG, validateConfig } from './app/config.js';
 import { initI18n, t } from './app/i18n.js';
 import { addRoute, start as startRouter, setNotFound } from './app/router.js';
 import { setState } from './app/store.js';
-import { createRoom, joinRoom, closeSession, getSession } from './app/session.js';
+import { createRoom, joinRoom, closeSession, getSession, startBotGame } from './app/session.js';
+import { renderArcade } from './ui/views/arcadeView.js';
 import { getProfile, saveProfile } from './storage/local.js';
 import { escapeHtml } from './utils/dom.js';
 import { renderLobby } from './ui/views/lobbyView.js';
@@ -76,7 +77,21 @@ function boot() {
   });
 
   addRoute('/end/:gameId', function () { mount(renderPlaceholder('end', 'end.review')); });
-  addRoute('/arcade', function () { mount(renderPlaceholder('arcade', 'nav.arcade')); setActiveNav('arcade'); });
+  addRoute('/arcade', function () {
+    mount(function (root) {
+      return renderArcade(root, null, {
+        arcadeTransport: function () {
+          var s = getSession();
+          return s.transport && typeof s.selfId === 'string' && s.selfId.indexOf('u-') === 0
+            ? s.transport : null;
+        },
+        startBot: function (p) {
+          startBotGame(p).then(function () { location.hash = '#/game'; });
+        }
+      });
+    });
+    setActiveNav('arcade');
+  });
   addRoute('/tournament', function () { mount(renderPlaceholder('tournament', 'nav.tournaments')); setActiveNav('tournament'); });
   addRoute('/tournament/:code', function () { mount(renderPlaceholder('tournament', 'nav.tournaments')); setActiveNav('tournament'); });
   addRoute('/replay', function () {

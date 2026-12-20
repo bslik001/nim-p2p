@@ -7,6 +7,10 @@ import { emit } from './eventBus.js';
 import { randomCode, randomHex, isRoomCode, openRoomPeer, openGuestPeer } from '../network/peerClient.js';
 import { createRoomController } from '../controllers/roomController.js';
 import { createGameController } from '../controllers/gameController.js';
+import { createBotOpponent } from '../controllers/botOpponent.js';
+import { generateGame } from '../domain/board.js';
+import { createInitialState } from '../domain/rules.js';
+import { createTransportStub } from '../network/transport.js';
 
 var current = {
   code: null,
@@ -14,6 +18,7 @@ var current = {
   transport: null,
   room: null,
   game: null,
+  bot: null,
   selfId: null,
   opponentId: null,
   status: 'idle',
@@ -31,7 +36,7 @@ export function createRoom(profile) {
   }
 
   current = {
-    code: code, role: 'HOST', transport: transport, room: null, game: null,
+    code: code, role: 'HOST', transport: transport, room: null, game: null, bot: null,
     selfId: code, opponentId: null, status: 'connecting', error: null
   };
   current.room = createRoomController({
@@ -62,6 +67,7 @@ export function joinRoom(code, profile, intent) {
     transport: transport,
     room: null,
     game: null,
+    bot: null,
     selfId: selfId,
     opponentId: code,
     status: 'connecting',
@@ -107,6 +113,7 @@ function onGameStart(payload, localState) {
 }
 
 export function closeSession() {
+  if (current.bot) current.bot.stop();
   if (current.game) current.game.destroy();
   if (current.room) {
     current.room.leave();
@@ -114,9 +121,61 @@ export function closeSession() {
   }
   if (current.transport) current.transport.close();
   current = {
-    code: null, role: null, transport: null, room: null, game: null,
+    code: null, role: null, transport: null, room: null, game: null, bot: null,
     selfId: null, opponentId: null, status: 'idle', error: null
   };
+}
+
+/** Partie locale contre le bot (A5) : pas de PeerJS, pas de score modifié. */
+export async function startBotGame(profile, options) {
+  var o = options || {};
+  var code = randomCode(CONFIG.PEER_PREFIX_ROOM, CONFIG.CODE_LEN_ROOM);
+  var gameId = 'G-' + randomHex(4);
+  var seed = randomHex(16);
+  var setup = generateGame(seed);
+  var local = createInitialState({ gameId: gameId, setup: setup, jokerOff: [] });
+  var moveMs = o.moveMs || CONFIG.MOVE_MS;
+  var payload = {
+    game: gameId,
+    seed: seed,
+    board: setup.lignes,
+    mode: setup.mode,
+    first: setup.first,
+    config: { moveMs: moveMs, graceMs: CONFIG.RECONNECT_MS },
+    forced: null
+  };
+  var transport = createTransportStub();
+  var botId = 'u-BOT';
+  var bot = createBotOpponent({
+    code: code, gameId: gameId, seed: seed, state: local, botId: botId,
+    errorRate: o.errorRate, rng: o.rng, delay: o.delay, setTimer: o.setTimer
+  });
+
+  if (current.bot) current.bot.stop();
+  if (current.game) current.game.destroy();
+  if (current.room) current.room.close();
+  if (current.transport) current.transport.close();
+
+  current = {
+    code: code, role: 'HOST', transport: transport, room: null, game: null, bot: bot,
+    selfId: (profile && profile.peerId) || 'u-LOCAL', opponentId: botId,
+    status: 'open', error: null
+  };
+  current.game = createGameController({
+    transport: transport,
+    code: code,
+    role: 'HOST',
+    selfId: current.selfId,
+    opponentId: botId,
+    seed: seed,
+    gameId: gameId,
+    state: local,
+    moveMs: moveMs,
+    autoEnabled: true,
+    getRtt: function () { return 0; }
+  });
+  emit('session:gameStart', { payload: payload, role: 'HOST', bot: true });
+  return { ok: true, code: code, gameId: gameId };
 }
 
 export function newGameId() {
