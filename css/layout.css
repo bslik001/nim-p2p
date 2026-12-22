@@ -268,3 +268,28 @@
 .bracket__slot + .bracket__slot { border-top: 1px solid var(--border); }
 .bracket__slot.is-winner { background: rgba(139,195,74,0.14); }
 .bracket__slot--empty { color: var(--text-muted); }
+
+/* Tournoi : match en cours, litige et podium */
+.bracket__match.is-live { border-color: var(--accent); }
+.bracket__match.is-dispute { border-color: var(--warn); }
+.bracket__id { color: var(--text-muted); padding: 6px 12px 0; margin: 0; }
+.bracket__dispute { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px; border-top: 1px solid var(--border); }
+.bracket__dispute .link-btn { font-size: 12px; padding: 2px 4px; }
+
+.podium { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 12px; align-items: end; }
+.podium__step {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-btn);
+  padding: 14px; display: flex; flex-direction: column; gap: 6px; text-align: center; min-height: 78px;
+  justify-content: center;
+}
+.podium__step--first { border-color: var(--accent); min-height: 104px; }
+@media (max-width: 600px) { .podium { grid-template-columns: 1fr; } }
+
+/* Panneau de diagnostic (Ctrl+Shift+D) */
+.diag-panel {
+  position: fixed; right: 16px; bottom: 16px; z-index: 50; width: min(460px, calc(100vw - 32px));
+  max-height: 70vh; overflow: auto; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-card); padding: 16px; box-shadow: 0 16px 40px rgba(0,0,0,0.35);
+}
+.diag-panel__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.diag-panel pre { white-space: pre-wrap; word-break: break-word; font: 12px var(--mono); margin: 12px 0 0; }
