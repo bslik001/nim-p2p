@@ -20,9 +20,12 @@
 
     <div id="app" class="app">
       <header class="app-header" id="app-header">
-        <a class="brand__link" href="#/" data-route="lobby" aria-label="Nim, accueil">
-          <span class="brand__mark">NIM</span>
-        </a>
+        <div class="brand">
+          <a class="brand__link" href="#/" data-route="lobby" aria-label="Nim P2P, accueil">
+            <span class="brand__mark" aria-hidden="true">NIM</span>
+            <span class="brand__name">Nim P2P</span>
+          </a>
+        </div>
 
         <nav class="main-nav" aria-label="Navigation principale">
           <a class="main-nav__link" href="#/" data-route="lobby">Jouer</a>
@@ -33,10 +36,12 @@
         </nav>
 
         <div class="header-actions">
-          <span class="header-peer mono" id="header-peer-id">u---------</span>
-          <a class="avatar-btn" id="btn-open-profile" href="#/settings" aria-label="Profil et paramètres">
+          <button class="btn btn--ghost btn--small" id="btn-copy-peer-id" type="button" title="Copier mon Peer ID">
+            <span class="mono" id="header-peer-id">u---------</span>
+          </button>
+          <button class="avatar-btn" id="btn-open-profile" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Ouvrir le menu profil">
             <span class="avatar" id="header-avatar" aria-hidden="true">?</span>
-          </a>
+          </button>
         </div>
       </header>
 
@@ -52,7 +57,7 @@
 
       <footer class="app-footer">
         <p class="muted small">Nim P2P — sans serveur applicatif. Données locales au navigateur.</p>
-        <p class="muted small"><a href="#/history">Historique</a> · <a href="#/ranking">Classement</a> · <a href="#/settings">Paramètres</a> · <a href="#/about">À propos</a></p>
+        <p class="muted small"><a href="#/settings">Paramètres</a> · <a href="#/about">À propos</a></p>
       </footer>
     </div>
 
