@@ -42,7 +42,9 @@ export function renderRanking(container) {
             '<b>' + escapeHtml(e.pseudo) + '</b></td>' +
           '<td class="mono">' + e.score + '</td>' +
           '<td class="muted small">' + escapeHtml(when) + '</td>' +
-          '<td>' + (e.self ? '' : '<a class="link-btn" href="#/arcade">Défier en Arcade</a>') + '</td>' +
+          '<td>' + (e.self || !(e.score > profile.score)
+            ? ''
+            : '<a class="link-btn" href="#/arcade">Défier en Arcade</a>') + '</td>' +
           '</tr>';
       }).join('') +
       '</tbody></table></div></section>';

@@ -1,11 +1,13 @@
 import { t } from '../../app/i18n.js';
 import { escapeHtml } from '../../utils/dom.js';
 import { listGames, deleteGame } from '../../storage/gameRepo.js';
+import { listScores } from '../../storage/scoreRepo.js';
+import { confirmDialog, toast } from '../notify.js';
 import { toCsv } from '../../domain/replayFormat.js';
 import { download } from '../../utils/files.js';
 import { setReplayGame } from './replayView.js';
 
-var PAGE_SIZE = 10;
+var PAGE_SIZE = 6;
 var FILTERS = [
   { id: 'all', label: 'Toutes', test: function () { return true; } },
   { id: 'win', label: 'Victoires', test: function (g, role) { return g.resultat.vainqueur === role; } },
@@ -30,6 +32,7 @@ export function renderHistory(container) {
   var filter = 'all';
   var page = 0;
   var games = [];
+  var deltas = {};
 
   filterEl.innerHTML = FILTERS.map(function (f) {
     return '<button class="btn btn--secondary' + (f.id === filter ? ' is-active' : '') + '" data-filter="' + f.id + '" type="button">' + f.label + '</button>';
@@ -71,7 +74,7 @@ export function renderHistory(container) {
     var slice = rows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
     listEl.innerHTML = '<section class="card table-card"><div class="table-scroll"><table class="table">' +
-      '<thead><tr><th>Date</th><th>Adversaire</th><th>Mode</th><th>Résultat</th><th>Contexte</th><th>Actions</th></tr></thead>' +
+      '<thead><tr><th>Date</th><th>Adversaire</th><th>Mode</th><th>Résultat</th><th>Variation</th><th>Contexte</th><th>Actions</th></tr></thead>' +
       '<tbody>' +
       slice.map(function (g) {
         var role = roleOf(g);
@@ -80,12 +83,17 @@ export function renderHistory(container) {
         var context = g.arcade ? 'Arcade' : (g.tournoi ? 'Tournoi' : 'Salon');
         var label = g.resultat.type === 'INVALIDEE' ? 'Invalidée'
           : (g.resultat.type === 'FORFAIT' ? 'Forfait' : (won ? 'Victoire' : 'Défaite'));
+        var delta = Number.isFinite(deltas[g.gameId]) ? deltas[g.gameId] : 0;
+        var deltaText = delta > 0 ? '+' + delta : String(delta);
+        var badgeClass = g.resultat.type === 'INVALIDEE' ? 'badge badge--danger'
+          : (won ? 'badge badge--accent' : 'badge');
         return '<tr>' +
           '<td class="mono small">' + escapeHtml(String(g.date || '').slice(0, 16).replace('T', ' ')) + '</td>' +
           '<td>' + escapeHtml((opponent && opponent.pseudo) || '—') + '</td>' +
           '<td>' + escapeHtml(g.modeInitial || '—') + '</td>' +
-          '<td>' + escapeHtml(label) + '</td>' +
-          '<td>' + context + '</td>' +
+          '<td><span class="' + badgeClass + '">' + escapeHtml(label) + '</span></td>' +
+          '<td class="mono small">' + escapeHtml(deltaText) + '</td>' +
+          '<td>' + escapeHtml(context) + '</td>' +
           '<td class="table-actions">' +
             '<button class="link-btn" data-replay="' + escapeHtml(g.gameId) + '" type="button">Revoir</button>' +
             '<button class="link-btn" data-json="' + escapeHtml(g.gameId) + '" type="button">.json</button>' +
@@ -105,8 +113,6 @@ export function renderHistory(container) {
     var next = pageEl.querySelector('#hist-next');
     if (prev) prev.addEventListener('click', function () { page -= 1; render(); });
     if (next) next.addEventListener('click', function () { page += 1; render(); });
-
-    listEl.addEventListener('click', onRowClick);
   }
 
   function findGame(id) {
@@ -129,13 +135,34 @@ export function renderHistory(container) {
     } else if (target.hasAttribute('data-csv')) {
       download(game.gameId + '.csv', toCsv(game), 'text/csv;charset=utf-8');
     } else if (target.hasAttribute('data-del')) {
-      deleteGame(game.gameId).then(load);
+      confirmDialog({
+        title: 'Supprimer cette partie ?',
+        message: 'La partie ' + game.gameId + ' sera retirée de l\'historique local.',
+        confirmLabel: 'Supprimer',
+        cancelLabel: t('common.cancel'),
+        danger: true
+      }).then(function (ok) {
+        if (!ok) return;
+        deleteGame(game.gameId).then(function () {
+          toast('Partie supprimée', 'ok');
+          load();
+        });
+      });
     }
   }
 
+  listEl.addEventListener('click', onRowClick);
+
   function load() {
-    return listGames().then(function (rows) {
-      games = rows || [];
+    return Promise.all([listGames(), listScores()]).then(function (rows) {
+      games = rows[0] || [];
+      deltas = {};
+      var scores = rows[1] || [];
+      for (var i = 0; i < scores.length; i++) {
+        var row = scores[i];
+        if (!row || !row.gameId) continue;
+        deltas[row.gameId] = (deltas[row.gameId] || 0) + (Number(row.delta) || 0);
+      }
       render();
     });
   }

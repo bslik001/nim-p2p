@@ -18,11 +18,16 @@ function extend(target, source) {
   return target;
 }
 
+function reducedMotion() {
+  if (typeof document === 'undefined') return false;
+  return document.documentElement.getAttribute('data-reduced-motion') === 'true';
+}
+
 function commonOptions() {
   return {
     responsive: true,
     maintainAspectRatio: false,
-    animation: { duration: 400 }
+    animation: { duration: reducedMotion() ? 0 : 400 }
   };
 }
 
