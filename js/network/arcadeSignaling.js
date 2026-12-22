@@ -8,24 +8,12 @@ export function createArcadeSignaling(transport, options) {
   var timeoutMs = Number.isFinite(o.timeoutMs) ? o.timeoutMs : CONFIG.ARCADE_TIMEOUT_MS;
   var pending = {};
 
-  transport.onMessage(function (from, msg) {
-    if (!msg || (msg.t !== 'A_ACCEPT' && msg.t !== 'A_DECLINE')) return;
-    var p = pending[from];
-    if (!p) return;
-    clearTimer(p.timer);
-    delete pending[from];
-    p.resolve({
-      ok: msg.t === 'A_ACCEPT',
-      from: from,
-      code: (msg.p && msg.p.code) || null
-    });
-  });
-
-  return {
+  var api = {
     challenge: function (peerId, profile) {
       var target = String(peerId || '');
       if (!target || pending[target]) return Promise.resolve({ ok: false, reason: 'UNAVAILABLE' });
       var me = profile || {};
+      if (typeof transport.connect === 'function') transport.connect(target);
       return new Promise(function (resolve) {
         var timer = setTimer(function () {
           delete pending[target];
@@ -39,8 +27,25 @@ export function createArcadeSignaling(transport, options) {
         }));
       });
     },
-    accept: function (from, code) {
+    accept: function (from, code, entries) {
       transport.send(from, envelope('A_ACCEPT', { code: code }));
+      if (Array.isArray(entries) && entries.length) {
+        api.share(from, entries);
+      }
+    },
+    share: function (target, entries) {
+      if (!target || !Array.isArray(entries)) return false;
+      var list = entries.slice(0, 20).map(function (e) {
+        return {
+          peerId: String(e.peerId || '').slice(0, 32),
+          pseudo: String(e.pseudo || 'Joueur').slice(0, 20),
+          score: Number.isFinite(e.score) ? e.score : 1200,
+          lastSeen: Number(e.lastSeen) || Date.now()
+        };
+      }).filter(function (e) { return !!e.peerId; });
+      if (!list.length) return false;
+      transport.send(target, envelope('DIR_SHARE', { entries: list }));
+      return true;
     },
     decline: function (from) {
       transport.send(from, envelope('A_DECLINE', {}));
@@ -52,4 +57,40 @@ export function createArcadeSignaling(transport, options) {
       pending = {};
     }
   };
+
+  transport.onMessage(function (from, msg) {
+    if (!msg) return;
+    if (msg.t === 'A_ACCEPT' || msg.t === 'A_DECLINE') {
+      var p = pending[from];
+      if (!p) return;
+      clearTimer(p.timer);
+      delete pending[from];
+      p.resolve({
+        ok: msg.t === 'A_ACCEPT',
+        from: from,
+        code: (msg.p && msg.p.code) || null
+      });
+      return;
+    }
+    if (msg.t === 'DIR_SHARE') {
+      var entries = msg.p && Array.isArray(msg.p.entries) ? msg.p.entries : [];
+      if (typeof o.onDirectory === 'function' && entries.length) o.onDirectory(entries, from);
+      return;
+    }
+    if (msg.t === 'A_CHALLENGE') {
+      if (typeof o.onChallenge !== 'function') {
+        api.decline(from);
+        return;
+      }
+      Promise.resolve(o.onChallenge(from, msg.p || {})).then(function (decision) {
+        var d = decision || {};
+        if (d.accept) api.accept(from, d.code || '', d.entries || []);
+        else api.decline(from);
+      }).catch(function () {
+        api.decline(from);
+      });
+    }
+  });
+
+  return api;
 }

@@ -72,8 +72,14 @@ function wrapPeer(peer, opts) {
       flush(conn.peer);
       if (options.onConnection) options.onConnection(conn);
     });
-    conn.on('close', function () { delete connections[conn.peer]; });
-    conn.on('error', function () { delete connections[conn.peer]; });
+    conn.on('close', function () {
+      delete connections[conn.peer];
+      if (options.onClose) options.onClose(conn.peer);
+    });
+    conn.on('error', function () {
+      delete connections[conn.peer];
+      if (options.onClose) options.onClose(conn.peer);
+    });
     if (conn.open) flush(conn.peer);
   }
 
@@ -102,9 +108,14 @@ function wrapPeer(peer, opts) {
       peer.on('error', function (err) { cb('error:' + err.type); });
     },
     connect: function (target) {
+      var existing = connections[target];
+      if (existing) return existing;
       var conn = peer.connect(target, { reliable: true });
       track(conn);
       return conn;
+    },
+    connected: function (target) {
+      return !!(connections[target] && connections[target].open);
     },
     close: function () { peer.destroy(); }
   };
@@ -133,9 +144,10 @@ export function openGuestPeer(peerId, targetCode, options) {
   return api;
 }
 
-export function openIdentityPeer(pseudo) {
-  var id = randomCode(CONFIG.PEER_PREFIX_USER, CONFIG.CODE_LEN_USER);
-  return { id: id, pseudo: pseudo, peer: null };
+export function openIdentityPeer(peerId, options) {
+  if (!available()) return { error: 'PeerJS indisponible' };
+  var id = typeof peerId === 'string' && peerId ? peerId : randomCode(CONFIG.PEER_PREFIX_USER, CONFIG.CODE_LEN_USER);
+  return wrapPeer(new Peer(id, peerOptions()), options || {});
 }
 
 function serialize(obj) {

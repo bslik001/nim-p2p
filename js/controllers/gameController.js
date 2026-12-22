@@ -6,6 +6,36 @@ import { otherPlayer, legalMove, applyMove, applyJoker, STATUS, EVENT_KIND } fro
 import { fingerprint, verifyEvent } from '../domain/integrity.js';
 import { createSuspectTracker } from '../domain/suspect.js';
 
+function cloneLocal(local) {
+  if (!local) return local;
+  return {
+    gameId: local.gameId,
+    lignes: local.lignes.slice(),
+    mode: local.mode,
+    tour: local.tour,
+    idx: local.idx,
+    prevHash: local.prevHash,
+    jokerUsed: { HOST: !!local.jokerUsed.HOST, GUEST: !!local.jokerUsed.GUEST },
+    jokerOff: local.jokerOff ? local.jokerOff.slice() : [],
+    status: local.status,
+    winner: local.winner,
+    lastPlayer: local.lastPlayer
+  };
+}
+
+function copyEvents(events) {
+  var out = [];
+  for (var i = 0; i < events.length; i++) {
+    var e = events[i];
+    var c = {};
+    for (var k in e) {
+      if (Object.prototype.hasOwnProperty.call(e, k)) c[k] = e[k];
+    }
+    out.push(c);
+  }
+  return out;
+}
+
 export function createGameController(options) {
   var o = options || {};
   var transport = o.transport;
@@ -16,6 +46,7 @@ export function createGameController(options) {
   var seed = o.seed || '';
   var onState = o.onState || function () {};
   var moveMs = o.moveMs || CONFIG.MOVE_MS;
+  var graceMs = o.graceMs || CONFIG.RECONNECT_MS;
   var getRtt = o.getRtt || function () { return 0; };
   var seq = 0;
   var seen = {};
@@ -24,9 +55,11 @@ export function createGameController(options) {
   var lastSentAt = null;
   var suspect = createSuspectTracker();
   var listener = null;
+  var pauseTimer = null;
   var clock = createClock({
     onExpire: function () {
       if (state.status !== STATUS.RUNNING) return;
+      if (role === 'SPECTATOR') return;
       if (state.local.tour === role) {
         auto();
       } else {
@@ -35,18 +68,38 @@ export function createGameController(options) {
     }
   });
 
+  var initialSnapshot = o.snapshot || null;
+  var initialState = initialSnapshot ? initialSnapshot.state : o.state;
   var state = {
     game: o.gameId || '',
-    local: o.state,
-    events: [],
-    lastHash: o.state ? o.state.prevHash : 'GENESIS',
-    status: o.state ? o.state.status : STATUS.WAITING,
-    winner: o.state ? o.state.winner : null,
+    local: cloneLocal(initialState),
+    events: initialSnapshot ? copyEvents(initialSnapshot.events || []) : [],
+    lastHash: initialSnapshot ? (initialSnapshot.lastHash || initialState.prevHash) : (o.state ? o.state.prevHash : 'GENESIS'),
+    status: initialSnapshot ? (initialSnapshot.status || initialState.status) : (o.state ? o.state.status : STATUS.WAITING),
+    winner: initialSnapshot ? initialSnapshot.winner : (o.state ? o.state.winner : null),
     incident: null,
-    lastTempsMs: null
+    lastTempsMs: null,
+    pauseDeadline: initialSnapshot ? initialSnapshot.pauseDeadline || null : null,
+    pauseWho: initialSnapshot ? initialSnapshot.pauseWho || null : null,
+    pauseReason: initialSnapshot ? initialSnapshot.pauseReason || null : null,
+    pauseSource: initialSnapshot ? initialSnapshot.pauseSource || null : null
   };
+  if (state.local) {
+    state.local.status = state.status;
+    if (state.winner !== null && state.winner !== undefined) state.local.winner = state.winner;
+  }
+  for (var hi = 0; hi < state.events.length; hi++) {
+    if (Number.isInteger(state.events[hi].idx)) seen[state.events[hi].idx] = state.events[hi].hash;
+  }
 
-  if (o.autoEnabled === true) clock.start(moveMs);
+  if (o.autoEnabled === true && state.status === STATUS.RUNNING) {
+    clock.start(initialSnapshot && Number.isFinite(initialSnapshot.turnRemainingMs)
+      ? initialSnapshot.turnRemainingMs : moveMs);
+  }
+  if (state.status === STATUS.PAUSED) {
+    if (!state.pauseDeadline) state.pauseDeadline = Date.now() + graceMs;
+    schedulePauseExpiry();
+  }
 
   function now() {
     return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
@@ -96,6 +149,84 @@ export function createGameController(options) {
     };
   }
 
+  function isTerminal(status) {
+    return status === STATUS.ENDED || status === STATUS.FORFEIT || status === STATUS.INVALIDATED;
+  }
+
+  function clearPauseTimer() {
+    if (pauseTimer !== null) clearTimeout(pauseTimer);
+    pauseTimer = null;
+  }
+
+  function setLocalTerminal(nextStatus, winnerRole) {
+    state.status = nextStatus;
+    state.winner = winnerRole;
+    if (state.local) {
+      state.local.status = nextStatus;
+      state.local.winner = winnerRole;
+    }
+    clearPauseTimer();
+    state.pauseDeadline = null;
+    state.pauseWho = null;
+    state.pauseReason = null;
+    state.pauseSource = null;
+    clock.stop();
+  }
+
+  function schedulePauseExpiry() {
+    clearPauseTimer();
+    if (role === 'SPECTATOR') return;
+    if (state.pauseReason !== 'DISCONNECT' || state.pauseSource !== 'local') return;
+    if (state.status !== STATUS.PAUSED || !state.pauseDeadline) return;
+    var delay = Math.max(0, state.pauseDeadline - Date.now());
+    pauseTimer = setTimeout(function () {
+      pauseTimer = null;
+      if (state.status !== STATUS.PAUSED) return;
+      if (state.pauseDeadline && Date.now() < state.pauseDeadline) {
+        schedulePauseExpiry();
+        return;
+      }
+      forfeit(opponentRole(), 'TIMEOUT');
+    }, Math.min(delay + 20, 2147483647));
+  }
+
+  function opponentRole() {
+    if (role === 'SPECTATOR') return null;
+    return otherPlayer(role);
+  }
+
+  function enterPause(who, deadline, remainingMs, reason, source) {
+    if (state.status !== STATUS.RUNNING && state.status !== STATUS.PAUSED) return false;
+    var wasRunning = state.status === STATUS.RUNNING;
+    state.status = STATUS.PAUSED;
+    if (state.local) state.local.status = STATUS.PAUSED;
+    state.pauseWho = who || opponentRole();
+    state.pauseReason = reason || 'DISCONNECT';
+    state.pauseSource = source || 'remote';
+    if (Number.isFinite(deadline)) state.pauseDeadline = deadline;
+    else state.pauseDeadline = Date.now() + graceMs;
+    if (wasRunning) clock.pause();
+    schedulePauseExpiry();
+    emit('game:pause', { code: code, who: state.pauseWho, deadline: state.pauseDeadline, reason: state.pauseReason });
+    publish();
+    return wasRunning;
+  }
+
+  function leavePause() {
+    if (state.status !== STATUS.PAUSED) return false;
+    clearPauseTimer();
+    state.pauseDeadline = null;
+    state.pauseWho = null;
+    state.pauseReason = null;
+    state.pauseSource = null;
+    state.status = STATUS.RUNNING;
+    if (state.local) state.local.status = STATUS.RUNNING;
+    if (o.autoEnabled === true) clock.resume();
+    emit('game:resume', { code: code });
+    publish();
+    return true;
+  }
+
   function makeEvent(kind, move, extra) {
     if (state.status !== STATUS.RUNNING) return Promise.resolve({ ok: false, reason: 'STATE_NOT_RUNNING' });
     var opts = extra || {};
@@ -129,7 +260,12 @@ export function createGameController(options) {
       pendingAck[idx] = { hash: evt.hash, ok: false };
       send('EVENT', evt);
       lastSentAt = now();
-      if (o.autoEnabled === true) clock.start(moveMs);
+      if (isTerminal(state.status)) {
+        clearPauseTimer();
+        clock.stop();
+      } else if (o.autoEnabled === true) {
+        clock.start(moveMs);
+      }
       emit('game:event', { code: code, event: evt, role: role });
       publish();
       return { ok: true, event: evt };
@@ -164,6 +300,7 @@ export function createGameController(options) {
         state.winner = result.state.winner;
         state.lastTempsMs = Number.isFinite(e.tempsMs) ? e.tempsMs : null;
         state.events.push(e);
+        seen[e.idx] = e.hash;
         turnStart = now();
         emit('game:event', { code: code, event: e, role: e.joueur });
         publish();
@@ -223,7 +360,12 @@ export function createGameController(options) {
       state.events.push(e);
       seen[e.idx] = e.hash;
       turnStart = now();
-      if (o.autoEnabled === true) clock.start(moveMs);
+      if (isTerminal(state.status)) {
+        clearPauseTimer();
+        clock.stop();
+      } else if (o.autoEnabled === true) {
+        clock.start(moveMs);
+      }
 
       var suspectCheck = suspect.observe({
         joueur: player,
@@ -238,7 +380,9 @@ export function createGameController(options) {
       }
       if (suspectCheck.invalid) {
         state.status = STATUS.INVALIDATED;
+        if (state.local) state.local.status = STATUS.INVALIDATED;
         state.incident = 'GAME_INVALIDATED';
+        clock.stop();
         send('GAME_INVALIDATED', { motif: 'FAST_MOVES' });
         emit('game:invalidated', { code: code, motif: 'FAST_MOVES' });
       }
@@ -255,6 +399,80 @@ export function createGameController(options) {
     for (var i = 0; i < lines.length; i++) if (best < 0 || lines[i] > lines[best]) best = i;
     if (best < 0) return Promise.resolve({ ok: false, reason: 'NO_STICKS' });
     return makeEvent(EVENT_KIND.MOVE, { ligne: best, qte: 1 }, { auto: true });
+  }
+
+  function snapshot() {
+    return {
+      game: state.game,
+      seed: seed,
+      state: cloneLocal(state.local),
+      events: copyEvents(state.events),
+      lastHash: state.lastHash,
+      status: state.status,
+      winner: state.winner,
+      pauseDeadline: state.pauseDeadline,
+      pauseWho: state.pauseWho,
+      pauseReason: state.pauseReason,
+      pauseSource: state.pauseSource,
+      turnRemainingMs: clock.remaining(),
+      moveMs: moveMs
+    };
+  }
+
+  function applySnapshot(snap) {
+    if (!snap || !snap.state) return false;
+    if (snap.game && state.game && snap.game !== state.game) return false;
+    state.local = cloneLocal(snap.state);
+    state.events = copyEvents(snap.events || []);
+    state.lastHash = snap.lastHash || state.local.prevHash;
+    state.status = snap.status || state.local.status;
+    state.winner = snap.winner !== undefined ? snap.winner : state.local.winner;
+    state.pauseDeadline = snap.pauseDeadline || null;
+    state.pauseWho = snap.pauseWho || null;
+    state.pauseReason = snap.pauseReason || null;
+    state.pauseSource = snap.pauseSource === 'local' && role === 'HOST' ? 'local' : 'remote';
+    state.local.status = state.status;
+    if (state.winner !== null && state.winner !== undefined) state.local.winner = state.winner;
+    seen = {};
+    for (var i = 0; i < state.events.length; i++) {
+      if (Number.isInteger(state.events[i].idx)) seen[state.events[i].idx] = state.events[i].hash;
+    }
+    clearPauseTimer();
+    clock.stop();
+    if (state.status === STATUS.RUNNING) {
+      if (o.autoEnabled === true) clock.start(Number.isFinite(snap.turnRemainingMs) ? snap.turnRemainingMs : moveMs);
+    } else if (state.status === STATUS.PAUSED) {
+      if (!state.pauseReason) state.pauseReason = 'DISCONNECT';
+      if (!state.pauseDeadline) state.pauseDeadline = Date.now() + graceMs;
+      schedulePauseExpiry();
+    }
+    turnStart = now();
+    publish();
+    return true;
+  }
+
+  function pauseForDisconnect(who) {
+    if (role === 'SPECTATOR') return false;
+    if (state.status !== STATUS.RUNNING) return false;
+    var deadline = Date.now() + graceMs;
+    var whoId = who || opponentRole();
+    enterPause(whoId, deadline, undefined, 'DISCONNECT', 'local');
+    if (role === 'HOST') {
+      send('PAUSE', {
+        who: whoId, deadline: deadline, remainingMs: clock.remaining(), reason: 'DISCONNECT'
+      });
+    }
+    return true;
+  }
+
+  function forfeit(loser, reason) {
+    if (role === 'SPECTATOR') return false;
+    var winnerRole = loser === role ? opponentRole() : role;
+    setLocalTerminal(STATUS.FORFEIT, winnerRole);
+    send('FORFEIT', { loser: loser, reason: reason || 'FORFEIT' });
+    emit('game:forfeit', { code: code, winner: winnerRole, reason: reason || 'FORFEIT' });
+    publish();
+    return true;
   }
 
   listener = function (evt) {
@@ -282,31 +500,40 @@ export function createGameController(options) {
       return;
     }
     if (msg.t === 'GAME_INVALIDATED') {
-      state.status = STATUS.INVALIDATED;
+      setLocalTerminal(STATUS.INVALIDATED, state.winner);
       state.incident = (msg.p || {}).motif || 'INVALIDATED';
       publish();
       return;
     }
     if (msg.t === 'PAUSE') {
-      state.status = STATUS.PAUSED;
-      state.local.status = STATUS.PAUSED;
-      clock.pause();
-      emit('net:paused', { code: code, who: (msg.p || {}).who });
-      publish();
+      var pp = msg.p || {};
+      enterPause(pp.who, pp.deadline, pp.remainingMs, pp.reason || 'DISCONNECT', 'remote');
       return;
     }
     if (msg.t === 'RESUME') {
-      state.status = STATUS.RUNNING;
-      state.local.status = STATUS.RUNNING;
-      clock.resume();
-      emit('net:resumed', { code: code });
-      publish();
+      leavePause();
       return;
     }
     if (msg.t === 'RESIGN' || msg.t === 'FORFEIT') {
-      state.status = STATUS.FORFEIT;
-      state.winner = role;
+      var payload = msg.p || {};
+      if (msg.t === 'RESIGN') state.incident = payload.reason || 'RESIGN';
+      var loser = payload.loser;
+      if (msg.t === 'RESIGN') loser = opponentRole();
+      if (!loser) loser = opponentRole();
+      var winnerRole = loser === role ? opponentRole() : role;
+      setLocalTerminal(STATUS.FORFEIT, winnerRole);
+      emit('game:forfeit', { code: code, winner: winnerRole, reason: payload.reason || (msg.t === 'RESIGN' ? 'RESIGN' : 'FORFEIT') });
       publish();
+      return;
+    }
+    if (msg.t === 'SYNC_REQUEST') {
+      if (role === 'SPECTATOR' || detail.from === selfId) return;
+      send('SYNC_RESPONSE', { snapshot: snapshot() }, detail.from);
+      return;
+    }
+    if (msg.t === 'SYNC_RESPONSE') {
+      var sp = msg.p || {};
+      if (sp.snapshot) applySnapshot(sp.snapshot);
       return;
     }
   };
@@ -324,31 +551,27 @@ export function createGameController(options) {
     remainingMs: function () { return clock.remaining(); },
     pause: function () {
       if (role !== 'HOST') return false;
-      var deadline = Date.now() + moveMs;
-      state.status = STATUS.PAUSED;
-      state.local.status = STATUS.PAUSED;
-      clock.pause();
-      send('PAUSE', { who: role, deadline: deadline, remainingMs: clock.remaining() });
-      publish();
+      if (state.status !== STATUS.RUNNING) return false;
+      var deadline = Date.now() + graceMs;
+      enterPause(role, deadline, undefined, 'MANUAL', 'local');
+      send('PAUSE', { who: role, deadline: deadline, remainingMs: clock.remaining(), reason: 'MANUAL' });
       return true;
     },
+    pauseForDisconnect: pauseForDisconnect,
     resume: function () {
       if (role !== 'HOST') return false;
-      state.status = STATUS.RUNNING;
-      state.local.status = STATUS.RUNNING;
-      clock.resume();
+      if (state.status !== STATUS.PAUSED) return false;
+      leavePause();
       send('RESUME', {});
-      publish();
       return true;
     },
-    forfeit: function (loser, reason) {
-      send('FORFEIT', { loser: loser, reason: reason || 'TIMEOUT' });
-      state.status = STATUS.FORFEIT;
-      state.winner = role;
-      publish();
-    },
+    forfeit: forfeit,
+    resign: function (reason) { return forfeit(role, reason || 'RESIGN'); },
+    snapshot: snapshot,
+    applySnapshot: applySnapshot,
     sendRaw: function (type, payload) { return send(type, payload); },
     destroy: function () {
+      clearPauseTimer();
       clock.stop();
       if (listener) off('room:message', listener);
     }
