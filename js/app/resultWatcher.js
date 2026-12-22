@@ -21,11 +21,13 @@ function onState(evt) {
   if (!ctx || !e.state) return;
   if (!TERMINAL[e.state.status]) return;
 
+  var session = getSession();
+  if (ctx.role === 'SPECTATOR' || session.role === 'SPECTATOR') return;
+
   var gameId = e.game;
   if (!gameId || saved[gameId]) return;
   saved[gameId] = true;
 
-  var session = getSession();
   var game = session.game;
   if (!game) return;
 
