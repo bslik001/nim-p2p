@@ -9,6 +9,7 @@ import { generateGame } from '../domain/board.js';
 import { createInitialState } from '../domain/rules.js';
 import { createTransportStub } from '../network/transport.js';
 import { createTournamentController, installTournamentHandler } from '../controllers/tournamentController.js';
+import { seedPrefix } from '../domain/integrity.js';
 
 function copyProfile(profile, selfId) {
   var out = {};
@@ -98,13 +99,24 @@ export function joinRoom(code, profile, intent) {
 
 function onGameStart(payload, localState) {
   if (!current.room) return;
-  if (current.role === 'HOST') {
+  var actualRole = current.room.state().role || current.role;
+  current.role = actualRole;
+  if (actualRole === 'HOST') {
     var peers = current.room.peers();
     var ids = Object.keys(peers);
     for (var i = 0; i < ids.length; i++) {
       if (peers[ids[i]].role === 'GUEST') current.opponentId = ids[i];
     }
   }
+  var spectatorIds = function () {
+    if (!current.room) return [];
+    var peers = current.room.peers();
+    var out = [];
+    for (var k in peers) {
+      if (Object.prototype.hasOwnProperty.call(peers, k) && peers[k].role === 'SPECTATOR') out.push(k);
+    }
+    return out;
+  };
   if (current.game) current.game.destroy();
   current.game = createGameController({
     transport: current.transport,
@@ -117,7 +129,8 @@ function onGameStart(payload, localState) {
     state: localState,
     moveMs: payload.config ? payload.config.moveMs : undefined,
     getRtt: function () { return current.room && current.room.state().rttMs ? current.room.state().rttMs : 0; },
-    autoEnabled: true
+    autoEnabled: true,
+    spectatorIds: current.role === 'HOST' ? spectatorIds : undefined
   });
   emit('session:gameStart', { payload: payload, role: current.role });
 }
@@ -144,6 +157,7 @@ export function startBotGame(profile, options) {
   var seed = randomHex(16);
   var setup = generateGame(seed);
   var local = createInitialState({ gameId: gameId, setup: setup, jokerOff: [] });
+  local.prevHash = seedPrefix(seed);
   var moveMs = o.moveMs || CONFIG.MOVE_MS;
   var payload = {
     game: gameId,
@@ -216,9 +230,11 @@ export function createTournament(profile, size) {
 }
 
 export function joinTournament(code, profile) {
-  if (!/^tnm-[A-Z0-9]{6}$/.test(String(code || ''))) {
+  var match = /^tnm-([A-Za-z0-9]{6})$/i.exec(String(code || '').trim());
+  if (!match) {
     return { ok: false, reason: 'INVALID_CODE' };
   }
+  code = 'tnm-' + match[1].toUpperCase();
   var selfId = randomCode(CONFIG.PEER_PREFIX_USER, CONFIG.CODE_LEN_USER);
   var transport = openGuestPeer(selfId, code, { onStatus: function (s) { current.status = s; } });
   if (transport.error) {
@@ -231,7 +247,7 @@ export function joinTournament(code, profile) {
     role: 'PLAYER',
     profile: copyProfile(profile, selfId),
     onState: function () { emit('session:tournament', { code: code }); },
-    onRefused: function (reason) { emit('session:tournamentRefused', { reason: reason }); }
+    onRefused: function (reason) { if (reason) emit('session:tournamentRefused', { reason: reason }); }
   });
   installTournamentHandler(ctrl, transport);
   current = {
