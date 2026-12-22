@@ -1,7 +1,3 @@
-/**
- * Statistiques du tableau de bord (archi §16). Ne dessine rien :
- * les données sont calculées à partir des parties VALIDES uniquement.
- */
 import { listGames } from '../storage/gameRepo.js';
 import { listScores } from '../storage/scoreRepo.js';
 import { getProfile } from '../storage/local.js';

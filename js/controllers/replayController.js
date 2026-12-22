@@ -1,7 +1,3 @@
-/**
- * Replay (archi §15.3) : charge un fichier, vérifie la chaîne d'empreintes,
- * puis pilote la revue coup par coup. Aucune manipulation du réseau.
- */
 import { readTextFile, download } from '../utils/files.js';
 import { parseGameFile, verifyReplay } from '../domain/replayFormat.js';
 

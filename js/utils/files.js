@@ -1,4 +1,3 @@
-/** Lecture/écriture de fichiers locaux (jamais fetch). */
 export function readTextFile(file) {
   if (!file) return Promise.reject(new Error('Aucun fichier'));
   if (typeof file.text === 'function') return file.text();
