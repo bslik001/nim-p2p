@@ -97,7 +97,31 @@ var en = {
   'replay.slide': 'Move {n} / {total}',
   'replay.export': 'Export game',
   'history.title': 'Game history',
-  'ranking.title': 'Local ranking'
+  'ranking.title': 'Local ranking',
+  'about.kicker': 'About',
+  'about.title': 'Nim P2P',
+  'about.intro': 'Two-player peer-to-peer Nim, with no application server or database.',
+  'about.rules.kicker': 'The game',
+  'about.rules.title': 'Rules',
+  'about.rules.body': 'On each turn, choose a row and remove one or more sticks. The last stick decides the winner depending on the mode: DONMAN (taking the last stick wins) or MBOUTMAN (taking the last stick loses).',
+  'about.joker.kicker': 'Variant',
+  'about.joker.title': 'Joker',
+  'about.joker.body': 'Each player has one Joker that reverses the mode for the next move. The opponent sees it in the move history.',
+  'about.p2p.kicker': 'Architecture',
+  'about.p2p.title': 'Peer-to-peer',
+  'about.p2p.body': 'Peers are matched through PeerJS and a public signalling server. Moves and game messages then travel directly between browsers, without an application server.',
+  'about.privacy.kicker': 'Local data',
+  'about.privacy.title': 'Privacy',
+  'about.privacy.body': 'Profile, scores, history and settings stay in the browser (localStorage and IndexedDB). No game data is sent to an application server.',
+  'about.ip.kicker': 'Network',
+  'about.ip.title': 'IP address',
+  'about.ip.body': 'A direct WebRTC connection exposes peers’ IP addresses to each other during the game. Keep this in mind before playing on a public network.',
+  'about.stack.kicker': 'Implementation',
+  'about.stack.title': 'Technologies and version',
+  'about.stack.body': 'Native HTML, CSS and JavaScript ES modules, PeerJS for networking, Chart.js for statistics and Web Crypto for SHA-256 fingerprints.',
+  'about.team': 'ISI3195 project — built by a team of 6 students. Version {version}.',
+  'about.back': 'Back to home',
+  'about.settings': 'Open settings'
 };
 
 export default en;
