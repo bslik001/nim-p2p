@@ -15,6 +15,8 @@ export function createRoomController(options) {
   var profile = o.profile || {};
   var onState = o.onState || function () {};
   var onStart = o.onStart || function () {};
+  var onReconnect = o.onReconnect || function () {};
+  var expectedMatchId = o.matchId || null;
 
   var gameId = 'G-' + randomHex(4);
   var seq = 0;
@@ -30,7 +32,7 @@ export function createRoomController(options) {
   var heartbeat = createHeartbeat({
     intervalMs: CONFIG.PING_MS,
     maxMiss: CONFIG.PING_MISS,
-    send: function (p) { send('PING', p, isHost() && guestId ? guestId : code); },
+    send: function (p) { if (isHost()) { if (guestId) send('PING', p, guestId); } else send('PING', p, code); },
     onLost: function () {
       emit('net:peerLost', { code: code, role: role });
       publish();
@@ -51,6 +53,24 @@ export function createRoomController(options) {
     forced: o.forced || { mode: null, jokerOff: [] },
     arcade: !!o.arcade
   };
+
+  if (o.restore) {
+    var r = o.restore;
+    if (r.config) state.config = { moveMs: clampMoveMs(r.config.moveMs), graceMs: clampReconnectMs(r.config.graceMs) };
+    if (r.forced) state.forced = r.forced;
+    if (r.arcade) state.arcade = true;
+    if (r.status) state.status = r.status;
+    if (r.gameId) gameId = r.gameId;
+    if (Array.isArray(r.participants)) state.participants = r.participants;
+    if (r.peers) {
+      for (var rp in r.peers) {
+        if (Object.prototype.hasOwnProperty.call(r.peers, rp)) peers[rp] = r.peers[rp];
+      }
+    }
+    if (r.guestId) guestId = r.guestId;
+    if (r.game) state.game = r.game;
+    refreshParticipants();
+  }
 
   transport.onMessage(function (from, raw) {
     var decoded = decode(raw);
@@ -104,7 +124,10 @@ export function createRoomController(options) {
   function isHost() { return role === ROLE.HOST; }
 
   function refreshParticipants() {
-    var list = [{ id: code, role: 'HOST', pseudo: profile.pseudo || 'Hôte', score: profile.score || CONFIG.SCORE_START }];
+    var list = [{
+      id: code, role: 'HOST', peerId: profile.peerId || code,
+      pseudo: profile.pseudo || 'Hôte', score: profile.score || CONFIG.SCORE_START
+    }];
     var ids = Object.keys(peers);
     for (var i = 0; i < ids.length; i++) {
       var info = peers[ids[i]];
@@ -149,12 +172,45 @@ export function createRoomController(options) {
           send('REFUSED', { reason: 'VERSION' }, from);
           return;
         }
-        if (state.status !== 'WAITING') {
-          send('REFUSED', { reason: state.status === 'STARTING' ? 'STARTED' : 'ROOM_CLOSED' }, from);
-          return;
-        }
         if (typeof p.pseudo !== 'string' || !p.pseudo || p.pseudo.length > 20) {
           send('REFUSED', { reason: 'INVALID' }, from);
+          return;
+        }
+        if (state.status !== 'WAITING') {
+          var knownReconnect = peers[from];
+          var reconnectAllowed = p.intent === 'RECONNECT' && !!state.game &&
+            (from === guestId || (knownReconnect && knownReconnect.role === 'GUEST') ||
+             (knownReconnect && knownReconnect.role === 'SPECTATOR'));
+          if (!reconnectAllowed) {
+            send('REFUSED', { reason: state.status === 'STARTING' ? 'STARTED' : 'ROOM_CLOSED' }, from);
+            return;
+          }
+          peers[from] = {
+            id: from, role: knownReconnect ? knownReconnect.role : 'GUEST',
+            peerId: (knownReconnect && knownReconnect.peerId) ||
+              (typeof p.peerId === 'string' && p.peerId ? p.peerId.slice(0, 32) : from),
+            pseudo: (knownReconnect && knownReconnect.pseudo) || p.pseudo.slice(0, 20),
+            avatar: (knownReconnect && knownReconnect.avatar) || (typeof p.avatar === 'string' ? p.avatar.slice(0, 2) : '?'),
+            score: knownReconnect ? knownReconnect.score : (Number.isFinite(p.score) ? p.score : CONFIG.SCORE_START),
+            version: p.version || CONFIG.PROTOCOL_V
+          };
+          if (peers[from].role === 'GUEST') guestId = from;
+          // Reprise d'abord : l'hôte quitte la pause avant de figer le snapshot envoyé.
+          onReconnect(from, { host: true, snapshot: typeof o.getSnapshot === 'function' ? o.getSnapshot() : null });
+          send('WELCOME', {
+            role: peers[from].role === 'GUEST' ? 'ADVERSAIRE' : 'SPECTATEUR',
+            room: { code: code, config: state.config, status: state.status },
+            participants: state.participants,
+            gameId: gameId,
+            snapshot: typeof o.getSnapshot === 'function' ? o.getSnapshot() : null,
+            reconnected: true
+          }, from);
+          if (o.heartbeat === true && peers[from].role === 'GUEST') heartbeat.start();
+          broadcastRoom();
+          return;
+        }
+        if (expectedMatchId && p.matchId !== expectedMatchId) {
+          send('REFUSED', { reason: 'NOT_EXPECTED' }, from);
           return;
         }
         var known = peers[from];
@@ -166,7 +222,9 @@ export function createRoomController(options) {
         }
         if (newRole === 'GUEST') guestId = from;
         peers[from] = {
-          id: from, role: newRole, pseudo: p.pseudo.slice(0, 20),
+          id: from, role: newRole,
+          peerId: typeof p.peerId === 'string' && p.peerId ? p.peerId.slice(0, 32) : from,
+          pseudo: p.pseudo.slice(0, 20),
           avatar: typeof p.avatar === 'string' ? p.avatar.slice(0, 2) : '?',
           score: Number.isFinite(p.score) ? p.score : CONFIG.SCORE_START,
           version: p.version || CONFIG.PROTOCOL_V
@@ -192,10 +250,17 @@ export function createRoomController(options) {
         if (Array.isArray(p.participants)) state.participants = p.participants;
         if (o.heartbeat === true && role === ROLE.GUEST) heartbeat.start();
         publish();
+        if (p.snapshot || p.reconnected) onReconnect(from, { host: false, snapshot: p.snapshot || null, room: p.room || null });
         return;
 
       case 'REFUSED':
         state.error = p.reason || 'REFUSED';
+        publish();
+        return;
+
+      case 'ROOM_CLOSED':
+        state.error = p.reason || 'ROOM_CLOSED';
+        if (role !== ROLE.HOST) emit('net:peerLost', { code: code, role: role, from: from });
         publish();
         return;
 
@@ -253,8 +318,13 @@ export function createRoomController(options) {
         return;
 
       case 'LEAVE':
+        var wasGuest = from === guestId;
         delete peers[from];
-        if (from === guestId) guestId = null;
+        if (wasGuest) {
+          guestId = null;
+          heartbeat.stop();
+          emit('net:peerLost', { code: code, role: role, from: from });
+        }
         if (isHost()) broadcastRoom();
         else publish();
         return;
@@ -392,6 +462,7 @@ export function createRoomController(options) {
     send: send,
     join: function (intent) {
       send('HELLO', {
+        peerId: profile.peerId || '',
         pseudo: String(profile.pseudo || 'Joueur').slice(0, 20),
         avatar: profile.avatar || 'A',
         score: profile.score || CONFIG.SCORE_START,
