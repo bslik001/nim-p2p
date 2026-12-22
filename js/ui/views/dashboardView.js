@@ -24,11 +24,14 @@ export function renderDashboard(container) {
 
       '<div class="chart-grid mt-6">' +
         '<section class="card chart-card"><h2 class="card__title">' + escapeHtml(t('dashboard.winrate')) + '</h2>' +
-          '<div class="chart-box"><canvas id="chart-win"></canvas></div></section>' +
+          '<div class="chart-box"><canvas id="chart-win" role="img" aria-label="Répartition victoires et défaites" aria-describedby="summary-win"></canvas></div>' +
+          '<p class="muted small mt-2" id="summary-win"></p></section>' +
         '<section class="card chart-card"><h2 class="card__title">' + escapeHtml(t('dashboard.speedByGame')) + '</h2>' +
-          '<div class="chart-box"><canvas id="chart-speed"></canvas></div></section>' +
+          '<div class="chart-box"><canvas id="chart-speed" role="img" aria-label="Temps de décision par partie" aria-describedby="summary-speed"></canvas></div>' +
+          '<p class="muted small mt-2" id="summary-speed"></p></section>' +
         '<section class="card chart-card chart-card--wide"><h2 class="card__title">' + escapeHtml(t('dashboard.scoreTrend')) + '</h2>' +
-          '<div class="chart-box"><canvas id="chart-score"></canvas></div></section>' +
+          '<div class="chart-box"><canvas id="chart-score" role="img" aria-label="Évolution du score" aria-describedby="summary-score"></canvas></div>' +
+          '<p class="muted small mt-2" id="summary-score"></p></section>' +
       '</div>' +
     '</div>';
 
@@ -42,6 +45,17 @@ export function renderDashboard(container) {
     container.querySelector('#stat-speed').textContent = stats.avgDecisionMs
       ? (stats.avgDecisionMs / 1000).toFixed(1) + ' s' : '—';
     container.querySelector('#stat-score').textContent = String(stats.scoreCurrent);
+
+    container.querySelector('#summary-win').textContent =
+      stats.wins + ' victoire(s), ' + stats.losses + ' défaite(s) sur ' + stats.total +
+      ' partie(s) valide(s) — taux de victoire ' + stats.winRate + ' %.';
+    container.querySelector('#summary-speed').textContent = stats.avgDecisionMs
+      ? 'Temps moyen de décision : ' + (stats.avgDecisionMs / 1000).toFixed(1) + ' s sur ' +
+        stats.perGame.length + ' partie(s).'
+      : 'Aucun temps de décision enregistré.';
+    container.querySelector('#summary-score').textContent = stats.scoreSeries.length
+      ? 'Score actuel : ' + stats.scoreCurrent + ' après ' + stats.scoreSeries.length + ' variation(s).'
+      : 'Aucune variation de score enregistrée.';
 
     if (stats.empty) {
       container.querySelector('#dashboard-empty').hidden = false;
