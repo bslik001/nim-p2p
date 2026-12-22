@@ -1,11 +1,3 @@
-/**
- * Tournoi 4/8/16 (archi §12). Deux rôles sur le même code tnm-… :
- * HOST = Maître de salon (arbre, affectation des matchs, rejeu des journaux),
- * PLAYER = participant inscrit.
- *
- * ADR-10 : à la fin d'un match, le créateur rejoue le journal avec le moteur ;
- * le vainqueur ainsi calculé fait foi.
- */
 import { CONFIG } from '../app/config.js';
 import { envelope } from '../network/protocol.js';
 import { buildBracket, advance, matchesToPlay } from '../domain/bracket.js';
@@ -161,44 +153,41 @@ export function createTournamentController(options) {
     publish();
   }
 
-  /**
-   * Le créateur rejoue le journal : le vainqueur calculé fait foi (ADR-10).
-   * Les deux résultats concordants publient, sinon le rejeu tranche,
-   * un journal invalide est signalé en litige.
-   */
-  async function submitResult(from, p) {
+  
+  function submitResult(from, p) {
     var info = matchInfo(p.matchId);
-    if (!info) return { ok: false, reason: 'MATCH_NOT_FOUND' };
+    if (!info) return Promise.resolve({ ok: false, reason: 'MATCH_NOT_FOUND' });
 
     var game = p.game;
-    var check = await verifyReplay(game);
-    if (!check.ok) {
-      if (state.litige.indexOf(p.matchId) === -1) state.litige.push(p.matchId);
+    return verifyReplay(game).then(function (check) {
+      if (!check.ok) {
+        if (state.litige.indexOf(p.matchId) === -1) state.litige.push(p.matchId);
+        publish();
+        broadcast();
+        onResult({ matchId: p.matchId, litige: true, reason: check.reason });
+        return { ok: false, reason: check.reason };
+      }
+
+      var winnerRole = check.winner === 'HOST' ? 'HOST' : 'GUEST';
+      var winnerPeer = peerOfSlot(info.match, winnerRole === 'HOST' ? 'a' : 'b');
+      state.results[p.matchId] = { winnerRole: winnerRole, winnerPeer: winnerPeer };
+
+      var res = advance(state.bracket, p.matchId, winnerPeer);
+      if (!res.ok) return { ok: false, reason: res.reason };
+
+      var nextRound = info.round + 1;
+      if (nextRound < state.bracket.rounds.length) {
+        assignRound(nextRound);
+      } else {
+        state.status = STATUS.FINISHED;
+        onFinished({ champion: state.bracket.champion });
+      }
+
       publish();
       broadcast();
-      onResult({ matchId: p.matchId, litige: true, reason: check.reason });
-      return { ok: false, reason: check.reason };
-    }
-
-    var winnerRole = check.winner === 'HOST' ? 'HOST' : 'GUEST';
-    var winnerPeer = peerOfSlot(info.match, winnerRole === 'HOST' ? 'a' : 'b');
-    state.results[p.matchId] = { winnerRole: winnerRole, winnerPeer: winnerPeer };
-
-    var res = advance(state.bracket, p.matchId, winnerPeer);
-    if (!res.ok) return { ok: false, reason: res.reason };
-
-    var nextRound = info.round + 1;
-    if (nextRound < state.bracket.rounds.length) {
-      assignRound(nextRound);
-    } else {
-      state.status = STATUS.FINISHED;
-      onFinished({ champion: state.bracket.champion });
-    }
-
-    publish();
-    broadcast();
-    onResult({ matchId: p.matchId, winnerPeer: winnerPeer, litige: false });
-    return { ok: true, winnerPeer: winnerPeer };
+      onResult({ matchId: p.matchId, winnerPeer: winnerPeer, litige: false });
+      return { ok: true, winnerPeer: winnerPeer };
+    });
   }
 
   function pendingMatches() {
@@ -334,7 +323,6 @@ export function createTournamentController(options) {
   };
 }
 
-/** Montre la réception : l'hôte a besoin d'un point d'entrée unique. */
 export function installTournamentHandler(controller, transport) {
   if (!transport || !transport.onMessage) return;
   transport.onMessage(function (from, msg) {

@@ -1,7 +1,3 @@
-/**
- * Internationalisation sans fetch.
- * Les locales sont des modules ES importés statiquement.
- */
 import fr from '../../locales/fr.js';
 
 var catalogs = { fr: fr };

@@ -140,11 +140,11 @@ export function renderArcade(container, params, ctx) {
     buildMap();
   }
 
-  container.querySelector('#arcade-challenge').addEventListener('click', async function () {
+  container.querySelector('#arcade-challenge').addEventListener('click', function () {
     var status = container.querySelector('#arcade-status');
     status.textContent = t('arcade.searching');
-    try {
-      found = await ctrl.search();
+    ctrl.search().then(function (result) {
+      found = result;
       if (found.bot) {
         status.textContent = t('arcade.bot');
         container.querySelector('#arcade-play').disabled = false;
@@ -152,9 +152,9 @@ export function renderArcade(container, params, ctx) {
         status.textContent = t('common.copied') + ' — ' + found.code;
         container.querySelector('#arcade-play').disabled = false;
       }
-    } catch (err) {
+    }).catch(function (err) {
       status.textContent = String(err);
-    }
+    });
   });
 
   container.querySelector('#arcade-play').addEventListener('click', function () {
