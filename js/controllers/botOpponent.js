@@ -1,8 +1,3 @@
-/**
- * Adversaire simulé local (A5). Implémente la même interface que le réseau :
- * il écoute les coups de l'hôte sur le bus et répond par un EVENT valide,
- * sans aucun message réel. Délai 1–5 s (jamais < 150 ms).
- */
 import { emit, on, off } from '../app/eventBus.js';
 import { envelope } from '../network/protocol.js';
 import { botMove, botDelay } from '../domain/bot.js';

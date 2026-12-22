@@ -1,7 +1,3 @@
-/**
- * Protocole applicatif (archi §7). Enveloppe et validation simple.
- * L'identité du pair vient de conn.peer (jamais du message).
- */
 import { CONFIG } from '../app/config.js';
 
 export var TYPES = [

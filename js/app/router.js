@@ -1,10 +1,3 @@
-/**
- * Routeur hash (#/...).
- * Routes: /, /join/:code, /room/:code, /game, /end/:gameId,
- * /arcade, /tournament, /tournament/:code, /replay, /dashboard,
- * /history, /ranking, /settings, /about
- */
-
 var routes = [];
 var notFoundHandler = null;
 

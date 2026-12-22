@@ -1,7 +1,3 @@
-/**
- * Dépôt des parties (archi §14.2). Une partie complète ≈ 3–5 Ko.
- * Le format stocké est celui de l'export v1 (js/domain/replayFormat.js).
- */
 import { CONFIG } from '../app/config.js';
 import { put, get, getAll, count, del } from './db.js';
 import { buildGameExport } from '../domain/replayFormat.js';
@@ -32,7 +28,6 @@ export function deleteGame(gameId) {
   return del('games', String(gameId || ''));
 }
 
-/** Conserve les CONFIG.MAX_GAMES_BEFORE_PURGE parties les plus récentes. */
 export function purgeOld(keep) {
   var limit = Number.isInteger(keep) && keep > 0 ? keep : CONFIG.MAX_GAMES_BEFORE_PURGE;
   return listGames().then(function (rows) {
@@ -55,7 +50,10 @@ export function saveResult(gameId, result) {
 }
 
 function normalize(game) {
-  var out = Object.assign({}, game);
+  var out = {};
+  for (var key in game) {
+    if (Object.prototype.hasOwnProperty.call(game, key)) out[key] = game[key];
+  }
   out.gameId = String(game.gameId || '');
   out.date = game.date || new Date().toISOString();
   out.version = Number(game.version) || CONFIG.EXPORT_VERSION;

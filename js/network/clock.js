@@ -1,4 +1,3 @@
-/** Échéances absolues (archi §9) : insensible aux onglets en arrière-plan. */
 export function createClock(options) {
   var o = options || {};
   var now = o.now || function () {

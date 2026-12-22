@@ -1,7 +1,3 @@
-/**
- * Annuaire local (archi §13.1). Scores auto-déclarés : limite assumée.
- * Au plus CONFIG.MAX_DIR_ENTRIES entrées, les plus récentes.
- */
 import { CONFIG } from '../app/config.js';
 import { put, get, getAll, del } from './db.js';
 
@@ -21,7 +17,6 @@ export function listDirectory() {
   });
 }
 
-/** Candidats : score strictement supérieur au mien, du plus proche au plus haut. */
 export function candidates(myScore, limit) {
   var mine = Number.isFinite(myScore) ? myScore : CONFIG.SCORE_START;
   var max = Number.isInteger(limit) && limit > 0 ? limit : CONFIG.MAX_DIR_ENTRIES;

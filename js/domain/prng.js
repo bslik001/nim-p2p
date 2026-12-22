@@ -1,8 +1,3 @@
-/**
- * PRNG déterministe (mulberry32) — architecture §8.3.
- * Même graine => même suite de valeurs.
- */
-
 export function mulberry32(seed) {
   var a = seed >>> 0;
   return function next() {
@@ -13,9 +8,6 @@ export function mulberry32(seed) {
   };
 }
 
-/**
- * Convertit les 8 premiers caractères hex de la graine en entier 32 bits.
- */
 export function seedFromHex(hex) {
   if (typeof hex !== 'string' || !/^[0-9a-fA-F]{8,}$/.test(hex)) {
     throw new Error('seedFromHex: hex invalide');

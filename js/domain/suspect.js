@@ -1,4 +1,3 @@
-/** Détecteur de temps de réponse suspect (archi §10.3, A12). */
 import { CONFIG } from '../app/config.js';
 
 export function effectiveTime(tempsMs, obsMs, rttMs) {
@@ -15,10 +14,6 @@ export function inconsistentTime(tempsMs, obsMs, rttMs) {
   return Math.abs(observed - rtt - declared) > CONFIG.TOL_TIME;
 }
 
-/**
- * La série est propre à chaque joueur : les coups de l'adversaire ne la cassent pas.
- * Seul un coup lent (ou automatique) du même joueur remet son compteur à zéro.
- */
 export function createSuspectTracker() {
   var streaks = { HOST: 0, GUEST: 0 };
   var warned = { HOST: false, GUEST: false };

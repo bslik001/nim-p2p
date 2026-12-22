@@ -1,7 +1,3 @@
-/**
- * Transport local en mémoire : plusieurs nœuds dans la même page s'échangent
- * des messages (tests/intégration UI sans PeerJS).
- */
 export function createMemoryNetwork() {
   var nodes = {};
 

@@ -1,4 +1,3 @@
-/** Adversaire simulé (A5) : nim-sum, taux d'erreur 20–40 %, délai 1–5 s. */
 import { CONFIG } from '../app/config.js';
 
 export function nimSum(lignes) {

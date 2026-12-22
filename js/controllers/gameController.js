@@ -1,8 +1,3 @@
-/**
- * Contrôleur de partie (M3, archi §7/§10). Reçoit les EVENT via le bus
- * room:message, vérifie la chaîne d'empreintes et accuse réception.
- * Aucun accès DOM ni réseau direct : transport injecté.
- */
 import { CONFIG } from '../app/config.js';
 import { on, off, emit } from '../app/eventBus.js';
 import { envelope } from '../network/protocol.js';
@@ -89,8 +84,8 @@ export function createGameController(options) {
     };
   }
 
-  async function makeEvent(kind, move, extra) {
-    if (state.status !== STATUS.RUNNING) return { ok: false, reason: 'STATE_NOT_RUNNING' };
+  function makeEvent(kind, move, extra) {
+    if (state.status !== STATUS.RUNNING) return Promise.resolve({ ok: false, reason: 'STATE_NOT_RUNNING' });
     var opts = extra || {};
     var idx = state.local.idx + 1;
     var evt = {
@@ -104,109 +99,112 @@ export function createGameController(options) {
       evt.ligne = move.ligne;
       evt.qte = move.qte;
     }
-    evt.hash = await fingerprint(ctxBefore(), evt);
+    return fingerprint(ctxBefore(), evt).then(function (hash) {
+      evt.hash = hash;
 
-    var result = kind === EVENT_KIND.JOKER
-      ? applyJoker(state.local, role, { nextHash: evt.hash })
-      : applyMove(state.local, role, move, { nextHash: evt.hash });
+      var result = kind === EVENT_KIND.JOKER
+        ? applyJoker(state.local, role, { nextHash: evt.hash })
+        : applyMove(state.local, role, move, { nextHash: evt.hash });
 
-    if (!result.ok) return result;
+      if (!result.ok) return result;
 
-    state.local = result.state;
-    state.lastHash = evt.hash;
-    state.status = result.state.status;
-    state.winner = result.state.winner;
-    state.events.push(evt);
-    seen[idx] = evt.hash;
-    pendingAck[idx] = { hash: evt.hash, ok: false };
-    send('EVENT', evt);
-    lastSentAt = now();
-    if (o.autoEnabled === true) clock.start(moveMs);
-    emit('game:event', { code: code, event: evt, role: role });
-    publish();
-    return { ok: true, event: evt };
+      state.local = result.state;
+      state.lastHash = evt.hash;
+      state.status = result.state.status;
+      state.winner = result.state.winner;
+      state.events.push(evt);
+      seen[idx] = evt.hash;
+      pendingAck[idx] = { hash: evt.hash, ok: false };
+      send('EVENT', evt);
+      lastSentAt = now();
+      if (o.autoEnabled === true) clock.start(moveMs);
+      emit('game:event', { code: code, event: evt, role: role });
+      publish();
+      return { ok: true, event: evt };
+    });
   }
 
-  async function handleEvent(from, msg, obsMs) {
+  function handleEvent(from, msg, obsMs) {
     var e = msg.p || {};
     var expectedIdx = state.local.idx + 1;
     var player = otherPlayer(role);
 
     if (!Number.isInteger(e.idx) || typeof e.hash !== 'string') {
       reject(0, 'INVALID_EVENT');
-      return;
+      return Promise.resolve();
     }
     if (e.idx < expectedIdx) {
       if (seen[e.idx] === e.hash) {
-        ack(e.idx, e.hash); // doublon idempotent (§7.5)
+        ack(e.idx, e.hash); // doublon idempotent
       } else {
         reject(e.idx, 'HASH_CONFLICT');
       }
-      return;
+      return Promise.resolve();
     }
     if (e.idx > expectedIdx) {
       reject(e.idx, 'SYNC_NEEDED');
-      return;
+      return Promise.resolve();
     }
     if (player !== state.local.tour) {
       reject(e.idx, 'NOT_YOUR_TURN');
-      return;
+      return Promise.resolve();
     }
     if (e.kind === EVENT_KIND.MOVE && !legalMove(state.local, { ligne: e.ligne, qte: e.qte })) {
       reject(e.idx, 'ILLEGAL_MOVE');
-      return;
+      return Promise.resolve();
     }
     if (e.kind !== EVENT_KIND.MOVE && e.kind !== EVENT_KIND.JOKER) {
       reject(e.idx, 'UNKNOWN_KIND');
-      return;
+      return Promise.resolve();
     }
 
-    var check = await verifyEvent(ctxBefore(), e, e.hash);
-    if (!check.ok) {
-      reject(e.idx, 'HASH_MISMATCH');
-      return;
-    }
+    return verifyEvent(ctxBefore(), e, e.hash).then(function (check) {
+      if (!check.ok) {
+        reject(e.idx, 'HASH_MISMATCH');
+        return;
+      }
 
-    var result = e.kind === EVENT_KIND.JOKER
-      ? applyJoker(state.local, player, { nextHash: e.hash })
-      : applyMove(state.local, player, { ligne: e.ligne, qte: e.qte }, { nextHash: e.hash });
+      var result = e.kind === EVENT_KIND.JOKER
+        ? applyJoker(state.local, player, { nextHash: e.hash })
+        : applyMove(state.local, player, { ligne: e.ligne, qte: e.qte }, { nextHash: e.hash });
 
-    if (!result.ok) {
-      reject(e.idx, result.reason || 'APPLY_FAILED');
-      return;
-    }
+      if (!result.ok) {
+        reject(e.idx, result.reason || 'APPLY_FAILED');
+        return;
+      }
 
-    state.local = result.state;
-    state.lastHash = e.hash;
-    state.status = result.state.status;
-    state.winner = result.state.winner;
-    state.lastTempsMs = Number.isFinite(e.tempsMs) ? e.tempsMs : null;
-    state.events.push(e);
-    seen[e.idx] = e.hash;
-    turnStart = now();
-    if (o.autoEnabled === true) clock.start(moveMs);
+      state.local = result.state;
+      state.lastHash = e.hash;
+      state.status = result.state.status;
+      state.winner = result.state.winner;
+      state.lastTempsMs = Number.isFinite(e.tempsMs) ? e.tempsMs : null;
+      state.events.push(e);
+      seen[e.idx] = e.hash;
+      turnStart = now();
+      if (o.autoEnabled === true) clock.start(moveMs);
 
-    var check = suspect.observe({
-      joueur: player,
-      tempsMs: e.tempsMs,
-      obsMs: obsMs,
-      rttMs: getRtt(),
-      auto: e.auto
+      var suspectCheck = suspect.observe({
+        joueur: player,
+        tempsMs: e.tempsMs,
+        obsMs: obsMs,
+        rttMs: getRtt(),
+        auto: e.auto
+      });
+      if (suspectCheck.warn) {
+        state.incident = 'SUSPECT_WARNING';
+        emit('game:suspect', { code: code, streak: suspectCheck.streak });
+      }
+      if (suspectCheck.invalid) {
+        state.status = STATUS.INVALIDATED;
+        state.incident = 'GAME_INVALIDATED';
+        send('GAME_INVALIDATED', { motif: 'FAST_MOVES' });
+        emit('game:invalidated', { code: code, motif: 'FAST_MOVES' });
+      }
+
+      ack(e.idx, e.hash);
+      emit('game:event', { code: code, event: e, role: player });
+      publish();
     });
-    if (check.warn) {
-      state.incident = 'SUSPECT_WARNING';
-      emit('game:suspect', { code: code, streak: check.streak });
-    }
-    if (check.invalid) {
-      state.status = STATUS.INVALIDATED;
-      state.incident = 'GAME_INVALIDATED';
-      send('GAME_INVALIDATED', { motif: 'FAST_MOVES' });
-      emit('game:invalidated', { code: code, motif: 'FAST_MOVES' });
-    }
-
-    ack(e.idx, e.hash);
-    emit('game:event', { code: code, event: e, role: player });
-    publish();
   }
 
   function auto() {

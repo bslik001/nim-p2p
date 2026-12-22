@@ -1,11 +1,3 @@
-/**
- * Génération déterministe du plateau et du départ (archi §8.3).
- * Ordre des tirages FIGÉ :
- *   1. nombre de lignes (3..5)
- *   2. taille de chaque ligne (minB..maxB), dans l'ordre
- *   3. mode (MBOUTMAN / DONMAN)
- *   4. premier joueur (HOST / GUEST)
- */
 import { CONFIG } from '../app/config.js';
 import { rngFromHex, randomInt } from './prng.js';
 

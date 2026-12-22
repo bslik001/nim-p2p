@@ -1,7 +1,3 @@
-/**
- * Mode Arcade (archi §13) : échelle locale, défi P2P, repli sur le bot,
- * progression après victoire. Le score reste local et auto-déclaré.
- */
 import { CONFIG } from '../app/config.js';
 import { KEYS, read, write, getProfile, saveProfile } from '../storage/local.js';
 import { applyScore, forcedModeForScore } from '../domain/scoring.js';
@@ -77,25 +73,32 @@ export function createArcadeController(options) {
 
   function current() { return ladder[index] || null; }
 
-  async function search() {
+  function search() {
     var opponent = current();
     if (!opponent || !opponent.peerId || !signaling) {
-      return { bot: true, opponent: opponent };
+      return Promise.resolve({ bot: true, opponent: opponent });
     }
 
     var start = index;
     var max = Math.min(CONFIG.ARCADE_TRIES, ladder.length - index);
-    for (var i = 0; i < max; i++) {
+    var i = 0;
+
+    function tryNext() {
+      if (i >= max) return Promise.resolve({ bot: true, opponent: opponent });
       var candidate = ladder[start + i];
-      if (!candidate.peerId) break;
-      var result = await signaling.challenge(candidate.peerId, profile);
-      if (result.ok) {
-        index = start + i;
-        saveArcade(state());
-        return { bot: false, opponent: candidate, code: result.code, from: result.from };
-      }
+      if (!candidate.peerId) return Promise.resolve({ bot: true, opponent: opponent });
+      return signaling.challenge(candidate.peerId, profile).then(function (result) {
+        if (result.ok) {
+          index = start + i;
+          saveArcade(state());
+          return { bot: false, opponent: candidate, code: result.code, from: result.from };
+        }
+        i++;
+        return tryNext();
+      });
     }
-    return { bot: true, opponent: opponent };
+
+    return tryNext();
   }
 
   function recordOutcome(result, usedBot) {

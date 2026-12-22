@@ -1,7 +1,3 @@
-/**
- * Stockage localStorage (archi §14.1) : profil, réglages, session, annuaire local.
- * Lecture tolérante : un JSON corrompu est ignoré et remplacé par défaut.
- */
 import { CONFIG } from '../app/config.js';
 
 export var KEYS = {

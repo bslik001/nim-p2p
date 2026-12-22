@@ -1,11 +1,10 @@
+// Tous les textes importes passent par textContent.
 import { t } from '../../app/i18n.js';
 import { escapeHtml } from '../../utils/dom.js';
 import { createReplayController } from '../../controllers/replayController.js';
 
-/** Tous les textes importés passent par textContent : jamais d'HTML injecté. */
 var pendingGame = null;
 
-/** Permet à l'historique de charger une partie dans la revue. */
 export function setReplayGame(game) {
   pendingGame = game || null;
 }

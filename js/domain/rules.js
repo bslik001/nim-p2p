@@ -1,7 +1,4 @@
-/**
- * Moteur de règles Nim (pur, sans DOM/réseau/stockage).
- * Archi §8.2. Toutes les fonctions renvoient de nouveaux objets.
- */
+// Regles du jeu Nim (fonctions pures).
 import { MODE, ROLE, cloneLines, totalSticks } from './board.js';
 
 export var STATUS = {
@@ -97,10 +94,6 @@ export function applyMove(state, joueur, move, opts) {
   return { ok: true, state: next };
 }
 
-/**
- * A3: retire 1 bâtonnet de la ligne la plus fournie.
- * Égalité => plus petit indice.
- */
 export function autoMove(state) {
   if (!state || state.status !== STATUS.RUNNING) {
     return { ok: false, reason: 'STATE_NOT_RUNNING' };

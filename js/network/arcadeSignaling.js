@@ -1,7 +1,3 @@
-/**
- * Défi Arcade (archi §13.2) : A_CHALLENGE / A_ACCEPT / A_DECLINE
- * sur le Peer d'identité u-…, avec un délai de CONFIG.ARCADE_TIMEOUT_MS.
- */
 import { CONFIG } from '../app/config.js';
 import { envelope } from './protocol.js';
 

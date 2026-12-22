@@ -1,8 +1,3 @@
-/**
- * Clôture d'une partie (archi §14.2, §15) : export v1 -> IndexedDB,
- * application du score local, historique des variations.
- * Les parties contre le bot et les parties invalidées ne modifient pas le score.
- */
 import { buildGameExport } from '../domain/replayFormat.js';
 import { saveGame } from '../storage/gameRepo.js';
 import { record } from '../storage/scoreRepo.js';

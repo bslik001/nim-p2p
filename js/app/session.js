@@ -1,7 +1,4 @@
-/**
- * Session applicative (M1) : garde le transport et les contrôleurs courants,
- * et relie le démarrage du salon au contrôleur de partie.
- */
+// Session en cours : salon, partie, tournoi, bot.
 import { CONFIG } from './config.js';
 import { emit } from './eventBus.js';
 import { randomCode, randomHex, isRoomCode, openRoomPeer, openGuestPeer } from '../network/peerClient.js';
@@ -12,6 +9,16 @@ import { generateGame } from '../domain/board.js';
 import { createInitialState } from '../domain/rules.js';
 import { createTransportStub } from '../network/transport.js';
 import { createTournamentController, installTournamentHandler } from '../controllers/tournamentController.js';
+
+function copyProfile(profile, selfId) {
+  var out = {};
+  var p = profile || {};
+  for (var k in p) {
+    if (Object.prototype.hasOwnProperty.call(p, k)) out[k] = p[k];
+  }
+  out.peerId = selfId;
+  return out;
+}
 
 var current = {
   code: null,
@@ -130,8 +137,7 @@ export function closeSession() {
   };
 }
 
-/** Partie locale contre le bot (A5) : pas de PeerJS, pas de score modifié. */
-export async function startBotGame(profile, options) {
+export function startBotGame(profile, options) {
   var o = options || {};
   var code = randomCode(CONFIG.PEER_PREFIX_ROOM, CONFIG.CODE_LEN_ROOM);
   var gameId = 'G-' + randomHex(4);
@@ -186,7 +192,6 @@ export function newGameId() {
   return 'G-' + randomHex(4);
 }
 
-/** Tournoi (archi §12) : le Maître de salon porte le code tnm-…. */
 export function createTournament(profile, size) {
   var code = randomCode(CONFIG.PEER_PREFIX_TOURNAMENT, CONFIG.CODE_LEN_ROOM);
   var transport = openRoomPeer(code, { onStatus: function (s) { current.status = s; } });
@@ -224,7 +229,7 @@ export function joinTournament(code, profile) {
     transport: transport,
     code: code,
     role: 'PLAYER',
-    profile: Object.assign({}, profile, { peerId: selfId }),
+    profile: copyProfile(profile, selfId),
     onState: function () { emit('session:tournament', { code: code }); },
     onRefused: function (reason) { emit('session:tournamentRefused', { reason: reason }); }
   });
