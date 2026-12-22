@@ -1,4 +1,3 @@
-/** Battement de cœur PING/PONG (archi §11.1). */
 export function createHeartbeat(options) {
   var o = options || {};
   var interval = o.intervalMs || 1000;

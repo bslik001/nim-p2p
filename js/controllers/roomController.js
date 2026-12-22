@@ -1,8 +1,3 @@
-/**
- * Contrôleur de salon (M3, archi §7). Gère HELLO/WELCOME,
- * la configuration hôte et le démarrage commit–reveal (ADR-03).
- * Les événements de jeu sont relayés au gameController via le bus.
- */
 import { CONFIG, clampMoveMs, clampReconnectMs } from '../app/config.js';
 import { emit } from '../app/eventBus.js';
 import { envelope, validateEnvelope, parseMessage } from '../network/protocol.js';
@@ -144,7 +139,7 @@ export function createRoomController(options) {
     return state.game;
   }
 
-  async function handle(from, msg) {
+  function handle(from, msg) {
     var p = msg.p || {};
 
     switch (msg.t) {
@@ -234,48 +229,15 @@ export function createRoomController(options) {
         if (!isHost() || from !== guestId || !pending || typeof p.seedGuest !== 'string') return;
         pending.seedGuest = p.seedGuest;
         state.status = 'STARTING';
-        await revealStart();
+        revealStart();
         return;
 
       case 'START_REVEAL':
-        if (role !== ROLE.GUEST || !pending) return;
-        var ok = await reveal(p.seedHost, p.salt, pending.commit);
-        if (!ok.ok) {
-          state.error = 'COMMIT_MISMATCH';
-          publish();
-          return;
-        }
-        var seed = await deriveSeed(p.seedHost, pending.seedGuest, gameId);
-        var setup = generateGame(seed);
-        var payload = {
-          game: gameId, seed: seed, board: setup.lignes, mode: setup.mode, first: setup.first,
-          config: state.config, forced: state.forced, arcade: state.arcade
-        };
-        state.expected = { seed: seed, payload: payload, hash: await boardHash(payload) };
-        if (revealResolve) revealResolve();
-        publish();
+        handleReveal(p);
         return;
 
       case 'GAME_START':
-        if (isHost()) return;
-        if (pending) {
-          await Promise.race([
-            revealDone,
-            new Promise(function (resolve) { setTimeout(resolve, 5000); })
-          ]);
-        }
-        var expectedHash = await boardHash(p);
-        if (state.expected && state.expected.hash !== expectedHash) {
-          state.error = 'GAME_START_MISMATCH';
-          publish();
-          return;
-        }
-        var game = installGame(p);
-        game.hash = expectedHash;
-        send('GAME_START_ACK', { game: p.game, boardHash: expectedHash }, from);
-        publish();
-        onStart(p, game.state);
-        emit('game:start', { code: code, payload: p });
+        handleGameStart(from, p);
         return;
 
       case 'GAME_START_ACK':
@@ -331,29 +293,82 @@ export function createRoomController(options) {
     }
   }
 
-  async function revealStart() {
-    if (!isHost() || !pending || !pending.seedGuest) return;
-    var ok = await reveal(pending.seedHost, pending.salt, pending.commit);
-    if (!ok.ok) {
-      state.error = 'COMMIT_MISMATCH';
-      publish();
-      return;
+  function revealStart() {
+    if (!isHost() || !pending || !pending.seedGuest) return Promise.resolve();
+    return reveal(pending.seedHost, pending.salt, pending.commit).then(function (ok) {
+      if (!ok.ok) {
+        state.error = 'COMMIT_MISMATCH';
+        publish();
+        return;
+      }
+      return deriveSeed(pending.seedHost, pending.seedGuest, gameId).then(function (seed) {
+        var setup = generateGame(seed);
+        var payload = {
+          game: gameId, seed: seed, board: setup.lignes, mode: setup.mode, first: setup.first,
+          config: state.config, forced: state.forced, arcade: state.arcade
+        };
+        return boardHash(payload).then(function (hash) {
+          startHash = hash;
+          send('START_REVEAL', { seedHost: pending.seedHost, salt: pending.salt }, guestId);
+          startPayload = payload;
+          var game = installGame(payload);
+          game.hash = startHash;
+          send('GAME_START', payload);
+          publish();
+          onStart(payload, game.state);
+          emit('game:start', { code: code, payload: payload });
+        });
+      });
+    });
+  }
+
+  function handleReveal(p) {
+    if (role !== ROLE.GUEST || !pending) return;
+    reveal(p.seedHost, p.salt, pending.commit).then(function (ok) {
+      if (!ok.ok) {
+        state.error = 'COMMIT_MISMATCH';
+        publish();
+        return;
+      }
+      return deriveSeed(p.seedHost, pending.seedGuest, gameId).then(function (seed) {
+        var setup = generateGame(seed);
+        var payload = {
+          game: gameId, seed: seed, board: setup.lignes, mode: setup.mode, first: setup.first,
+          config: state.config, forced: state.forced, arcade: state.arcade
+        };
+        return boardHash(payload).then(function (hash) {
+          state.expected = { seed: seed, payload: payload, hash: hash };
+          if (revealResolve) revealResolve();
+          publish();
+        });
+      });
+    });
+  }
+
+  function handleGameStart(from, p) {
+    if (isHost()) return;
+    var wait = Promise.resolve();
+    if (pending) {
+      wait = Promise.race([
+        revealDone,
+        new Promise(function (resolve) { setTimeout(resolve, 5000); })
+      ]);
     }
-    var seed = await deriveSeed(pending.seedHost, pending.seedGuest, gameId);
-    var setup = generateGame(seed);
-    var payload = {
-      game: gameId, seed: seed, board: setup.lignes, mode: setup.mode, first: setup.first,
-      config: state.config, forced: state.forced, arcade: state.arcade
-    };
-    startHash = await boardHash(payload);
-    send('START_REVEAL', { seedHost: pending.seedHost, salt: pending.salt }, guestId);
-    startPayload = payload;
-    var game = installGame(payload);
-    game.hash = startHash;
-    send('GAME_START', payload);
-    publish();
-    onStart(payload, game.state);
-    emit('game:start', { code: code, payload: payload });
+    wait.then(function () {
+      return boardHash(p);
+    }).then(function (expectedHash) {
+      if (state.expected && state.expected.hash !== expectedHash) {
+        state.error = 'GAME_START_MISMATCH';
+        publish();
+        return;
+      }
+      var game = installGame(p);
+      game.hash = expectedHash;
+      send('GAME_START_ACK', { game: p.game, boardHash: expectedHash }, from);
+      publish();
+      onStart(p, game.state);
+      emit('game:start', { code: code, payload: p });
+    });
   }
 
   return {
