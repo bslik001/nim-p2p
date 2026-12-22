@@ -230,7 +230,9 @@ export function renderTournament(container) {
   }
   on('session:tournament', onTournamentEvent);
   on('session:tournamentRefused', function (e) {
-    errorEl.textContent = (e && e.detail && e.detail.reason) || 'REFUSED';
+    var reason = e && e.detail && e.detail.reason;
+    if (!reason) return;
+    errorEl.textContent = reason;
     drawForm();
   });
 
