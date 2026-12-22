@@ -1,6 +1,9 @@
 import { on, off, emit } from './eventBus.js';
 import { getSession } from './session.js';
 import { saveResult } from '../controllers/resultController.js';
+import { createArcadeController } from '../controllers/arcadeController.js';
+import { getProfile } from '../storage/local.js';
+import { upsert as upsertDirectory } from '../storage/directoryRepo.js';
 
 var TERMINAL = { TERMINEE: true, FORFAIT: true, INVALIDEE: true, ABANDON: true };
 
@@ -37,23 +40,47 @@ function onState(evt) {
   var guest = participants.filter(function (p) { return p.role === 'GUEST'; })[0] || {};
   var profile = { pseudo: 'Moi' };
 
+  var winnerRole = e.state.winner != null ? e.state.winner : st.winner;
+  var arcadeCtx = session.arcade
+    ? { usedBot: !!ctx.bot, role: ctx.role }
+    : null;
+  var tournoiCtx = session.tournamentMatch
+    ? { matchId: session.tournamentMatch.matchId, role: ctx.role }
+    : null;
+  var terminalStatus = e.state.status;
+
   saveResult({
     gameId: gameId,
     code: session.code,
     seed: ctx.payload ? ctx.payload.seed : '',
     mode: ctx.payload ? ctx.payload.mode : 'CLASSIQUE',
     board: ctx.payload ? ctx.payload.board : [],
+    config: ctx.payload && ctx.payload.config ? ctx.payload.config : null,
     events: st.events,
-    winner: e.state.winner != null ? e.state.winner : st.winner,
-    status: e.state.status,
+    winner: winnerRole,
+    status: terminalStatus,
     finalHash: st.lastHash,
     myRole: ctx.role,
     hostId: host.id || session.code,
     hostPseudo: host.pseudo || 'Hôte',
     guestId: guest.id || session.opponentId || '',
     guestPseudo: guest.pseudo || (ctx.bot ? 'Bot' : 'Invité'),
-    bot: ctx.bot
+    bot: ctx.bot,
+    arcade: arcadeCtx,
+    tournoi: tournoiCtx
   }).then(function (res) {
+    if (arcadeCtx && terminalStatus !== 'INVALIDEE' && winnerRole) {
+      var result = winnerRole === ctx.role ? 'WIN' : 'LOSE';
+      var ctrl = createArcadeController({ profile: getProfile() });
+      ctrl.recordOutcome(result, !!ctx.bot, { skipScore: true, delta: Number.isFinite(res.delta) ? res.delta : 0 });
+    }
+    var fresh = getProfile();
+    upsertDirectory({
+      peerId: fresh.peerId,
+      pseudo: fresh.pseudo,
+      score: fresh.score,
+      lastSeen: Date.now()
+    }).catch(function () {});
     emit('session:result', res);
     if (location.hash.indexOf('#/end/') !== 0) {
       location.hash = '#/end/' + gameId;
