@@ -59,7 +59,19 @@ export function createGameController(options) {
 
   function send(type, payload, to) {
     var msg = envelope(type, payload, code, state.game, ++seq);
-    transport.send(to || opponentId, msg);
+    var targets = [];
+    if (to) {
+      targets.push(to);
+    } else if (opponentId) {
+      targets.push(opponentId);
+      if (type === 'EVENT' && typeof o.spectatorIds === 'function') {
+        var ids = o.spectatorIds() || [];
+        for (var i = 0; i < ids.length; i++) {
+          if (ids[i] && ids[i] !== opponentId) targets.push(ids[i]);
+        }
+      }
+    }
+    for (var j = 0; j < targets.length; j++) transport.send(targets[j], msg);
     return msg;
   }
 
@@ -127,8 +139,38 @@ export function createGameController(options) {
   function handleEvent(from, msg, obsMs) {
     var e = msg.p || {};
     var expectedIdx = state.local.idx + 1;
-    var player = otherPlayer(role);
 
+    if (role === 'SPECTATOR') {
+      if (!Number.isInteger(e.idx) || typeof e.hash !== 'string' || e.idx !== expectedIdx) {
+        return Promise.resolve();
+      }
+      return verifyEvent(ctxBefore(), e, e.hash).then(function (check) {
+        if (!check.ok) {
+          state.incident = 'HASH_MISMATCH';
+          publish();
+          return;
+        }
+        var result = e.kind === EVENT_KIND.JOKER
+          ? applyJoker(state.local, e.joueur, { nextHash: e.hash })
+          : applyMove(state.local, e.joueur, { ligne: e.ligne, qte: e.qte }, { nextHash: e.hash });
+        if (!result.ok) {
+          state.incident = result.reason || 'APPLY_FAILED';
+          publish();
+          return;
+        }
+        state.local = result.state;
+        state.lastHash = e.hash;
+        state.status = result.state.status;
+        state.winner = result.state.winner;
+        state.lastTempsMs = Number.isFinite(e.tempsMs) ? e.tempsMs : null;
+        state.events.push(e);
+        turnStart = now();
+        emit('game:event', { code: code, event: e, role: e.joueur });
+        publish();
+      });
+    }
+
+    var player = otherPlayer(role);
     if (!Number.isInteger(e.idx) || typeof e.hash !== 'string') {
       reject(0, 'INVALID_EVENT');
       return Promise.resolve();
