@@ -29,10 +29,38 @@ export function renderGame(container, params, ctx) {
     return s.role === 'HOST' ? 'Adversaire' : 'Hôte';
   }
 
-  function timerText() {
-    var left = Math.max(0, game.remainingMs());
+  function formatTimer(ms) {
+    var left = Math.max(0, Number.isFinite(ms) ? ms : 0);
     var sec = Math.ceil(left / 1000);
     return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  }
+
+  function timerText() {
+    return formatTimer(game.remainingMs());
+  }
+
+  function fullTimerText() {
+    return formatTimer(moveMs);
+  }
+
+  function clockStateFor(role, st, running, paused) {
+    var activeRole = st.local ? st.local.tour : null;
+    var isTurn = activeRole === role;
+    var active = running && isTurn;
+    var text = fullTimerText();
+    if (active || (paused && isTurn)) text = timerText();
+    return {
+      active: active,
+      text: text,
+      className: active ? 'timer timer--active' : 'timer timer--idle'
+    };
+  }
+
+  function cardLabel(role, info, isSelf, st) {
+    if (st.status === 'PAUSE') return 'Partie en pause';
+    if (st.status !== 'EN_COURS') return 'Partie terminée';
+    if (info.active) return isSelf ? 'À toi de jouer' : 'À son tour';
+    return isSelf ? 'En attente de l\'adversaire' : 'En attente de ton coup';
   }
 
   function pauseInfo() {
@@ -120,6 +148,10 @@ export function renderGame(container, params, ctx) {
     var running = st.status === 'EN_COURS';
     var paused = st.status === 'PAUSE';
     var myTurn = !isSpectator && local.tour === s.role && running;
+    var myRole = s.role;
+    var opponentRole = myRole === 'HOST' ? 'GUEST' : 'HOST';
+    var myClock = clockStateFor(myRole, st, running, paused);
+    var oppClock = clockStateFor(opponentRole, st, running, paused);
     var jokerUnavailable = !!(local.jokerUsed &&
       (local.jokerUsed[s.role] || (local.jokerOff && local.jokerOff.indexOf(s.role) !== -1)));
     var html = '<div class="game">';
@@ -130,11 +162,11 @@ export function renderGame(container, params, ctx) {
 
     html +=
       '<section class="game__main">' +
-        '<div class="card pl turn-card' + (myTurn ? ' turn-card--active' : '') + '">' +
+        '<div class="card pl turn-card' + (oppClock.active ? ' turn-card--active' : '') + '">' +
           '<span class="avatar">' + escapeHtml(other().slice(0, 1)) + '</span>' +
           '<div><b>' + escapeHtml(other()) + '</b><div class="mut small">' +
-            (myTurn ? 'En attente de ton coup' : (paused ? 'Partie en pause' : 'À son tour')) + '</div></div>' +
-          '<span class="timer" id="opponent-timer">' + timerText() + '</span>' +
+            escapeHtml(cardLabel(opponentRole, oppClock, false, st)) + '</div></div>' +
+          '<span class="' + oppClock.className + '" id="opponent-timer">' + oppClock.text + '</span>' +
         '</div>' +
 
         '<div class="card board-card">' +
@@ -150,11 +182,11 @@ export function renderGame(container, params, ctx) {
           '</p>' +
         '</div>' +
 
-        '<div class="card pl turn-card' + (myTurn ? ' turn-card--active' : '') + '">' +
+        '<div class="card pl turn-card' + (myClock.active ? ' turn-card--active' : '') + '">' +
           '<span class="avatar">' + escapeHtml((profile.avatar || 'A').slice(0, 1)) + '</span>' +
           '<div><b>' + escapeHtml(s.role === 'SPECTATOR' ? 'Spectateur' : profile.pseudo) + '</b> <span class="mut">' + escapeHtml(profile.score) + '</span>' +
-            '<div class="mut small">' + (isSpectator ? 'Lecture seule' : (myTurn ? 'À toi de jouer' : 'En attente de l\'adversaire')) + '</div></div>' +
-          '<span class="timer" id="my-timer">' + timerText() + '</span>' +
+            '<div class="mut small">' + (isSpectator ? 'Lecture seule' : escapeHtml(cardLabel(myRole, myClock, true, st))) + '</div></div>' +
+          '<span class="' + myClock.className + '" id="my-timer">' + myClock.text + '</span>' +
         '</div>' +
 
         '<div class="game-actions">' +
@@ -276,11 +308,24 @@ export function renderGame(container, params, ctx) {
   on('game:forfeit', onForfeit);
 
   var ticker = setInterval(function () {
+    var st = game.state();
+    var running = st.status === 'EN_COURS';
+    var paused = st.status === 'PAUSE';
+    var activeRole = st.local ? st.local.tour : null;
+    var myRole = s.role;
+    var opponentRole = myRole === 'HOST' ? 'GUEST' : 'HOST';
     var a = container.querySelector('#my-timer');
     var b = container.querySelector('#opponent-timer');
-    if (a) a.textContent = timerText();
-    if (b) b.textContent = timerText();
-    var st = game.state();
+    var myActive = running && activeRole === myRole;
+    var oppActive = running && activeRole === opponentRole;
+    if (a) {
+      a.textContent = (myActive || (paused && activeRole === myRole)) ? timerText() : fullTimerText();
+      a.className = myActive ? 'timer timer--active' : 'timer timer--idle';
+    }
+    if (b) {
+      b.textContent = (oppActive || (paused && activeRole === opponentRole)) ? timerText() : fullTimerText();
+      b.className = oppActive ? 'timer timer--active' : 'timer timer--idle';
+    }
     if (st.status === 'PAUSE') {
       var info = pauseInfo();
       var count = container.querySelector('#pause-countdown');
