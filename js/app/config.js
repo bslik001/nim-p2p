@@ -1,8 +1,3 @@
-/**
- * Paramètres centralisés (architecture §22).
- * Toute valeur sensible doit être lue depuis ce module.
- */
-
 export var CONFIG = {
   // Réseau / PeerJS
   PEER_PREFIX_USER: 'u-',
@@ -32,7 +27,7 @@ export var CONFIG = {
   SCORE_START: 1200,
   SCORE_DELTA: 5,
   SCORE_FLOOR: 0,
-  ARCADE_THRESHOLD: 500, // A4 : <= 500 => Mboutman forcé + Joker coupé
+  ARCADE_THRESHOLD: 500, // en dessous : adversaire forcé et Joker coupé
 
   // Anti-triche (A12)
   FAST_MS: 150,

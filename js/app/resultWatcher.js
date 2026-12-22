@@ -1,11 +1,3 @@
-/**
- * Clôture automatique d'une partie (archi §14.2) : dès que l'état devient
- * terminal, l'export v1 part dans IndexedDB, le score local est appliqué,
- * puis l'écran Fin s'ouvre. Une seule fois par gameId.
- *
- * Les parties contre le bot et les parties invalidées ne changent pas le score
- * (A5, A12) : c'est saveResult qui l'applique.
- */
 import { on, off, emit } from './eventBus.js';
 import { getSession } from './session.js';
 import { saveResult } from '../controllers/resultController.js';
