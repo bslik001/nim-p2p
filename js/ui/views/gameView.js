@@ -53,7 +53,8 @@ export function renderGame(container, params, ctx) {
   function draw() {
     var st = game.state();
     var local = st.local;
-    var myTurn = local.tour === s.role && st.status === 'EN_COURS';
+    var isSpectator = s.role === 'SPECTATOR';
+    var myTurn = !isSpectator && local.tour === s.role && st.status === 'EN_COURS';
     var html = '<div class="game">';
 
     if (st.incident) {
@@ -87,9 +88,11 @@ export function renderGame(container, params, ctx) {
         '</div>' +
 
         '<div class="game-actions">' +
-          '<button class="btn btn--primary" id="btn-validate" type="button"' + (myTurn && selection.qte ? '' : ' disabled') + '>Valider le coup</button>' +
-          '<button class="btn btn--secondary" id="btn-joker" type="button"' + (myTurn ? '' : ' disabled') + '>Utiliser Joker</button>' +
-          '<button class="btn btn--danger" id="btn-resign" type="button">Abandonner</button>' +
+          (isSpectator
+            ? '<span class="muted small">Mode spectateur — lecture seule</span>'
+            : '<button class="btn btn--primary" id="btn-validate" type="button"' + (myTurn && selection.qte ? '' : ' disabled') + '>Valider le coup</button>' +
+              '<button class="btn btn--secondary" id="btn-joker" type="button"' + (myTurn ? '' : ' disabled') + '>Utiliser Joker</button>' +
+              '<button class="btn btn--danger" id="btn-resign" type="button">Abandonner</button>') +
         '</div>' +
 
         (st.status === 'TERMINEE'
@@ -119,6 +122,7 @@ export function renderGame(container, params, ctx) {
 
   container.addEventListener('click', function (e) {
     var target = e.target;
+    if (s.role === 'SPECTATOR') return;
     if (target.classList && target.classList.contains('stick')) {
       var line = Number(target.getAttribute('data-line'));
       var st = game.state();
