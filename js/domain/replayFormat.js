@@ -1,4 +1,4 @@
-/** Formats d'export v1 JSON/CSV et rejeu contrôlé (archi §15). */
+// Export/import JSON et CSV et rejeu des parties.
 import { CONFIG } from '../app/config.js';
 import { MODE, ROLE } from './board.js';
 import { createInitialState, applyMove, applyJoker, EVENT_KIND } from './rules.js';
@@ -69,10 +69,9 @@ export function validateGame(game) {
   return { ok: true };
 }
 
-/** Rejoue les coups et vérifie chaque empreinte (§15.3). */
-export async function verifyReplay(game) {
+export function verifyReplay(game) {
   var check = validateGame(game);
-  if (!check.ok) return check;
+  if (!check.ok) return Promise.resolve(check);
 
   var first = game.coups.length ? game.coups[0].joueur : ROLE.HOST;
   var state = createInitialState({
@@ -82,11 +81,16 @@ export async function verifyReplay(game) {
   });
   state.prevHash = seedPrefix(game.seed);
   var slides = [];
-  var before = null;
+  var i = 0;
 
-  for (var i = 0; i < game.coups.length; i++) {
+  function step() {
+    if (i >= game.coups.length) {
+      return Promise.resolve({
+        ok: true, slides: slides, finalHash: state.prevHash, winner: state.winner
+      });
+    }
     var e = game.coups[i];
-    before = state.lignes.slice();
+    var before = state.lignes.slice();
     var ctx = {
       game: game.gameId,
       plateauAvant: before,
@@ -94,26 +98,30 @@ export async function verifyReplay(game) {
       prevHash: state.prevHash,
       seed: game.seed
     };
-    var hash = await fingerprint(ctx, e);
-    if (hash !== e.hash) {
-      return { ok: false, reason: 'TAMPERED', at: e.idx, slides: slides };
-    }
-    var result = e.kind === EVENT_KIND.JOKER
-      ? applyJoker(state, e.joueur, { nextHash: hash })
-      : applyMove(state, e.joueur, { ligne: e.ligne, qte: e.qte }, { nextHash: hash });
-    if (!result.ok) return { ok: false, reason: result.reason, at: e.idx, slides: slides };
+    return fingerprint(ctx, e).then(function (hash) {
+      if (hash !== e.hash) {
+        return { ok: false, reason: 'TAMPERED', at: e.idx, slides: slides };
+      }
+      var result = e.kind === EVENT_KIND.JOKER
+        ? applyJoker(state, e.joueur, { nextHash: hash })
+        : applyMove(state, e.joueur, { ligne: e.ligne, qte: e.qte }, { nextHash: hash });
+      if (!result.ok) return { ok: false, reason: result.reason, at: e.idx, slides: slides };
 
-    slides.push({
-      idx: e.idx,
-      event: e,
-      before: before,
-      after: result.state.lignes.slice(),
-      mode: result.state.mode,
-      hash: hash
+      slides.push({
+        idx: e.idx,
+        event: e,
+        before: before,
+        after: result.state.lignes.slice(),
+        mode: result.state.mode,
+        hash: hash
+      });
+      state = result.state;
+      i++;
+      return step();
     });
-    state = result.state;
   }
-  return { ok: true, slides: slides, finalHash: state.prevHash, winner: state.winner };
+
+  return step();
 }
 
 export function toCsv(game) {

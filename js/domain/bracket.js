@@ -1,4 +1,3 @@
-/** Arbre de tournoi 4/8/16 (archi §13). Pur, sans réseau. */
 export var SIZES = [4, 8, 16];
 
 export function buildBracket(size, players) {

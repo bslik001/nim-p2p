@@ -1,8 +1,4 @@
-/**
- * Intégrité chaînée (archi §10). Web Crypto API, contexte sécurisé requis.
- * Empreinte courte: 8 octets de SHA-256, 16 caractères hex majuscules.
- */
-
+// Empreintes SHA-256 avec Web Crypto (necessite HTTPS ou http://localhost).
 function toHex(bytes) {
   var s = '';
   for (var i = 0; i < bytes.length; i++) {
@@ -33,17 +29,19 @@ export function fingerprintString(ctx, evt) {
   ].join('|');
 }
 
-export async function fingerprint(ctx, evt) {
+export function fingerprint(ctx, evt) {
   var input = fingerprintString(ctx, evt);
   var bytes = new TextEncoder().encode(input);
-  var digest = await crypto.subtle.digest('SHA-256', bytes);
-  var arr = new Uint8Array(digest);
-  return toHex(arr.slice(0, 8));
+  return crypto.subtle.digest('SHA-256', bytes).then(function (digest) {
+    var arr = new Uint8Array(digest);
+    return toHex(arr.slice(0, 8));
+  });
 }
 
-export async function verifyEvent(ctx, evt, expectedHash) {
-  var actual = await fingerprint(ctx, evt);
-  return { ok: actual === expectedHash, expected: expectedHash, actual: actual };
+export function verifyEvent(ctx, evt, expectedHash) {
+  return fingerprint(ctx, evt).then(function (actual) {
+    return { ok: actual === expectedHash, expected: expectedHash, actual: actual };
+  });
 }
 
 export function verifyChain(events, seed) {
@@ -58,31 +56,32 @@ export function verifyChain(events, seed) {
   return { ok: true, lastHash: prev };
 }
 
-/** Engagement-révélation: commit = SHA-256(seed|salt), tronqué à 16 hex. */
-export async function commit(seed, salt) {
+export function commit(seed, salt) {
   var bytes = new TextEncoder().encode(String(seed) + '|' + String(salt));
-  var digest = await crypto.subtle.digest('SHA-256', bytes);
-  return toHex(new Uint8Array(digest).slice(0, 8));
+  return crypto.subtle.digest('SHA-256', bytes).then(function (digest) {
+    return toHex(new Uint8Array(digest).slice(0, 8));
+  });
 }
 
-export async function reveal(seed, salt, expectedCommit) {
-  var actual = await commit(seed, salt);
-  return { ok: actual === String(expectedCommit).toUpperCase(), hash: actual };
+export function reveal(seed, salt, expectedCommit) {
+  return commit(seed, salt).then(function (actual) {
+    return { ok: actual === String(expectedCommit).toUpperCase(), hash: actual };
+  });
 }
 
-/** Graine partagée (archi §8.4) : SHA-256(seedHost|seedGuest|gameId) -> 32 hex. */
-export async function deriveSeed(seedHost, seedGuest, gameId) {
+export function deriveSeed(seedHost, seedGuest, gameId) {
   var input = String(seedHost) + '|' + String(seedGuest) + '|' + String(gameId);
-  var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return toHex(new Uint8Array(digest));
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(input)).then(function (digest) {
+    return toHex(new Uint8Array(digest));
+  });
 }
 
-/** Empreinte du plateau annoncé, comparée par l'adversaire (§8.4). */
-export async function boardHash(payload) {
+export function boardHash(payload) {
   var input = [
     payload.game, payload.seed, (payload.board || []).join(','),
     payload.mode, payload.first, (payload.forced && payload.forced.mode) || '-'
   ].join('|');
-  var digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
-  return toHex(new Uint8Array(digest).slice(0, 8));
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(input)).then(function (digest) {
+    return toHex(new Uint8Array(digest).slice(0, 8));
+  });
 }
