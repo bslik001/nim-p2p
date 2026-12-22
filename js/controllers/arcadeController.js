@@ -43,8 +43,18 @@ export function saveArcade(state) {
   return write(KEYS.arcade, {
     peerId: state.peerId || '',
     ladder: state.ladder,
-    index: state.index
+    index: state.index,
+    lastOutcome: state.lastOutcome || null
   });
+}
+
+export function takeLastOutcome() {
+  var stored = loadArcade();
+  if (!stored || !stored.lastOutcome) return null;
+  var outcome = stored.lastOutcome;
+  stored.lastOutcome = null;
+  write(KEYS.arcade, stored);
+  return outcome;
 }
 
 export function resetArcade() {
@@ -101,9 +111,11 @@ export function createArcadeController(options) {
     return tryNext();
   }
 
-  function recordOutcome(result, usedBot) {
-    var delta = 0;
-    if (!usedBot) {
+  function recordOutcome(result, usedBot, options) {
+    var opts = options || {};
+    var before = index;
+    var delta = Number.isFinite(opts.delta) ? opts.delta : 0;
+    if (!usedBot && !opts.skipScore) {
       var next = applyScore(profile.score, result);
       delta = next.delta;
       profile.score = next.score;
@@ -115,13 +127,24 @@ export function createArcadeController(options) {
       index += 1;
       advanced = true;
     }
-    saveArcade(state());
+    var outState = state();
+    outState.lastOutcome = {
+      result: result,
+      usedBot: !!usedBot,
+      advanced: advanced,
+      before: before,
+      after: index,
+      delta: delta,
+      at: Date.now()
+    };
+    saveArcade(outState);
     return {
       advanced: advanced,
       delta: delta,
       score: profile.score,
       index: index,
-      forced: forcedModeForScore(profile.score)
+      forced: forcedModeForScore(profile.score),
+      outcome: outState.lastOutcome
     };
   }
 

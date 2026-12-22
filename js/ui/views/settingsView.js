@@ -1,12 +1,18 @@
 import { t } from '../../app/i18n.js';
+import { applyPreferences } from '../../app/preferences.js';
 import { escapeHtml } from '../../utils/dom.js';
 import { getProfile, saveProfile, getSettings, saveSettings, KEYS, remove } from '../../storage/local.js';
 import { exportBackup, importBackup, validateBackup } from '../../storage/profileRepo.js';
 import { download, readTextFile } from '../../utils/files.js';
+import { toast, confirmDialog } from '../notify.js';
+
+var AVATARS = ['A', 'B', 'C', 'D', 'E'];
 
 export function renderSettings(container) {
   var profile = getProfile();
   var settings = getSettings();
+  var avatarValue = AVATARS.indexOf(String(profile.avatar || '').slice(0, 1)) !== -1
+    ? String(profile.avatar).slice(0, 1) : 'A';
 
   container.innerHTML =
     '<div class="settings">' +
@@ -14,13 +20,19 @@ export function renderSettings(container) {
 
       '<section class="card mt-6">' +
         '<p class="kicker">' + escapeHtml(t('settings.general')) + '</p>' +
-        '<div class="field mt-4">' +
-          '<label class="field__label" for="set-pseudo">' + escapeHtml(t('settings.pseudo')) + ' (20 caractères maximum)</label>' +
-          '<input class="input" id="set-pseudo" maxlength="20" value="' + escapeHtml(profile.pseudo) + '">' +
-        '</div>' +
-        '<div class="field mt-3">' +
-          '<label class="field__label" for="set-avatar">Avatar</label>' +
-          '<input class="input" id="set-avatar" maxlength="2" value="' + escapeHtml(profile.avatar) + '">' +
+        '<div class="grid-2 mt-4">' +
+          '<div class="field">' +
+            '<label class="field__label" for="set-pseudo">' + escapeHtml(t('settings.pseudo')) + ' (20 caractères maximum)</label>' +
+            '<input class="input" id="set-pseudo" maxlength="20" value="' + escapeHtml(profile.pseudo) + '">' +
+          '</div>' +
+          '<div class="field">' +
+            '<label class="field__label" for="set-avatar">Avatar</label>' +
+            '<select class="input" id="set-avatar">' +
+              AVATARS.map(function (a) {
+                return '<option value="' + a + '"' + (a === avatarValue ? ' selected' : '') + '>' + a + '</option>';
+              }).join('') +
+            '</select>' +
+          '</div>' +
         '</div>' +
         '<p class="muted small mt-3">Mon identité réseau : <span class="mono">' + escapeHtml(profile.peerId || '—') + '</span></p>' +
         '<p class="muted small mt-2">Ton adresse IP est visible de tes adversaires pendant une partie (connexion directe).</p>' +
@@ -34,10 +46,16 @@ export function renderSettings(container) {
               '<option value="dark"' + (settings.theme === 'dark' ? ' selected' : '') + '>' + escapeHtml(t('settings.theme.dark')) + '</option>' +
               '<option value="light"' + (settings.theme === 'light' ? ' selected' : '') + '>' + escapeHtml(t('settings.theme.light')) + '</option>' +
             '</select></div>' +
+          '<div class="field"><label class="field__label" for="set-lang">Langue</label>' +
+            '<select class="input" id="set-lang">' +
+              '<option value="fr"' + (settings.lang === 'fr' ? ' selected' : '') + '>Français</option>' +
+              '<option value="en"' + (settings.lang === 'en' ? ' selected' : '') + '>English</option>' +
+            '</select></div>' +
           '<div class="field"><label class="field__label" for="set-stick">Style des bâtonnets</label>' +
             '<select class="input" id="set-stick">' +
               '<option value="classic"' + (settings.stickStyle === 'classic' ? ' selected' : '') + '>Bois</option>' +
               '<option value="match"' + (settings.stickStyle === 'match' ? ' selected' : '') + '>Allumette</option>' +
+              '<option value="contrast"' + (settings.stickStyle === 'contrast' ? ' selected' : '') + '>Contraste élevé</option>' +
             '</select></div>' +
         '</div>' +
         '<div class="row mt-4">' +
@@ -81,38 +99,57 @@ export function renderSettings(container) {
   var feedback = container.querySelector('#settings-feedback');
   var errorEl = container.querySelector('#settings-error');
 
-  container.querySelector('#btn-save').addEventListener('click', function () {
-    var pseudo = container.querySelector('#set-pseudo').value.trim().slice(0, 20);
-    if (!pseudo) {
-      errorEl.textContent = 'Entre un pseudo.';
-      return;
-    }
-    var avatar = container.querySelector('#set-avatar').value.trim().slice(0, 2).toUpperCase() || pseudo.slice(0, 2).toUpperCase();
-    saveProfile({
-      peerId: profile.peerId,
-      pseudo: pseudo,
-      avatar: avatar,
-      score: profile.score,
-      createdAt: profile.createdAt,
-      dataVersion: profile.dataVersion
-    });
-    saveSettings({
+  function currentSettings() {
+    return {
       theme: container.querySelector('#set-theme').value,
-      lang: settings.lang,
+      lang: container.querySelector('#set-lang').value,
       sound: container.querySelector('#set-sound').checked,
       reducedMotion: container.querySelector('#set-motion').checked,
       stickStyle: container.querySelector('#set-stick').value,
-      moveMs: Number(container.querySelector('#set-move').value) * 1000,
-      graceMs: Number(container.querySelector('#set-grace').value) * 1000
+      moveMs: Math.max(5000, Math.min(120000, Number(container.querySelector('#set-move').value) * 1000 || settings.moveMs)),
+      graceMs: Math.max(5000, Math.min(120000, Number(container.querySelector('#set-grace').value) * 1000 || settings.graceMs))
+    };
+  }
+
+  function saveAll(showToast) {
+    var pseudo = container.querySelector('#set-pseudo').value.trim().slice(0, 20);
+    if (!pseudo) {
+      errorEl.textContent = 'Entre un pseudo.';
+      return false;
+    }
+    var avatar = container.querySelector('#set-avatar').value || 'A';
+    var fresh = getProfile();
+    saveProfile({
+      peerId: fresh.peerId,
+      pseudo: pseudo,
+      avatar: avatar,
+      score: fresh.score,
+      createdAt: fresh.createdAt,
+      dataVersion: fresh.dataVersion
     });
-    document.documentElement.setAttribute('data-theme', container.querySelector('#set-theme').value);
+    var next = currentSettings();
+    saveSettings(next);
+    applyPreferences(next);
     var headerPeer = document.getElementById('header-peer-id');
-    if (headerPeer) headerPeer.textContent = profile.peerId;
+    if (headerPeer) headerPeer.textContent = fresh.peerId;
     var headerAvatar = document.getElementById('header-avatar');
     if (headerAvatar) headerAvatar.textContent = avatar.slice(0, 1).toUpperCase();
     errorEl.textContent = '';
     feedback.textContent = 'Enregistré.';
+    if (showToast) toast('Paramètres enregistrés', 'ok');
+    return true;
+  }
+
+  container.querySelector('#btn-save').addEventListener('click', function () {
+    saveAll(true);
   });
+
+  var controls = ['#set-theme', '#set-lang', '#set-stick', '#set-sound', '#set-motion', '#set-move', '#set-grace', '#set-avatar'];
+  controls.forEach(function (sel) {
+    var el = container.querySelector(sel);
+    if (el) el.addEventListener('change', function () { saveAll(false); });
+  });
+  container.querySelector('#set-pseudo').addEventListener('change', function () { saveAll(false); });
 
   container.querySelector('#btn-export').addEventListener('click', function () {
     exportBackup().then(function (data) {
@@ -143,7 +180,9 @@ export function renderSettings(container) {
         feedback.textContent = 'Restauré : ' + res.scores + ' variation(s), ' + res.peers + ' paire(s).';
         var p = getProfile();
         container.querySelector('#set-pseudo').value = p.pseudo;
-        container.querySelector('#set-avatar').value = p.avatar;
+        var av = AVATARS.indexOf(String(p.avatar || '').slice(0, 1)) !== -1 ? String(p.avatar).slice(0, 1) : 'A';
+        container.querySelector('#set-avatar').value = av;
+        toast('Sauvegarde importée', 'ok');
       });
     }).catch(function () {
       feedback.textContent = 'Lecture impossible.';
@@ -151,10 +190,21 @@ export function renderSettings(container) {
   });
 
   container.querySelector('#btn-reset').addEventListener('click', function () {
-    remove(KEYS.profile);
-    remove(KEYS.settings);
-    remove(KEYS.arcade);
-    remove(KEYS.session);
-    feedback.textContent = 'Données locales effacées. Recharge la page.';
+    confirmDialog({
+      title: 'Réinitialiser les données locales ?',
+      message: 'Le profil, le score, l\'historique, l\'annuaire et les réglages seront effacés.',
+      confirmLabel: 'Réinitialiser',
+      cancelLabel: t('common.cancel'),
+      danger: true
+    }).then(function (ok) {
+      if (!ok) return;
+      remove(KEYS.profile);
+      remove(KEYS.settings);
+      remove(KEYS.arcade);
+      remove(KEYS.session);
+      remove(KEYS.tournament);
+      feedback.textContent = 'Données locales effacées. Recharge la page.';
+      toast('Données locales effacées', 'warn');
+    });
   });
 }
