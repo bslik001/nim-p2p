@@ -38,7 +38,7 @@ bash scripts/check-conformite.sh
 - `js/controllers/` : salon, partie, arcade, tournoi, résultat, statistiques, replay
 - `js/storage/` : sauvegarde locale et IndexedDB
 - `js/ui/` et `css/` : pages et styles
-- `locales/` : textes en français
+- `locales/` : textes en français et en anglais (modules ES)
 - `vendor/` : PeerJS et Chart.js (copiés en local, pas de CDN)
 - `tests/` : tests unitaires et scénarios
 
@@ -67,15 +67,16 @@ En cours, on a vu AJAX avec `XMLHttpRequest`, mais le sujet interdit les appels 
 
 - Salon privé avec code, rôles hôte / invité / spectateur (le spectateur suit les coups en direct).
 - Démarrage de partie avec engagement-révélation (commit-reveal) de la graine.
-- Partie en temps réel : coups vérifiés par chaîne d'empreintes, chrono, Joker.
-- Score local, écran de fin, historique, classement, export/import de parties (JSON et CSV).
+- Partie en temps réel : coups vérifiés par chaîne d'empreintes, chrono, Joker, pause/reprise, abandon, reprise de session après rechargement et forfait sur déconnexion.
+- Score local, écran de fin, historique filtré et paginé, classement, export/import de parties (JSON et CSV enrichi : métadonnées, configuration, catégories).
 - Rejeu d'une partie coup par coup avec vérification des empreintes.
-- Arcade contre un adversaire simulé (repli local), tournoi à 4, 8 ou 16 joueurs (création, inscriptions, arbre).
-- Textes en français, thèmes clair/sombre.
+- Arcade : défi P2P via l'annuaire local et la signalisation entre pairs, repli contre un adversaire simulé, carte animée, progression sans double score.
+- Tournoi à 4, 8 ou 16 joueurs : création, inscriptions, arbre en direct, salons de match, remontée et vérification des journaux, arbitrage des litiges, podium.
+- Réglages : profil, thème clair/sombre, français/anglais, style des bâtonnets, sons, animations réduites, valeurs d'hôte, sauvegarde/import/restauration ; panneau de diagnostic (`Ctrl+Shift+D`).
 
 ## Tests
 
-- `tests/index.html` dans le navigateur : 123 tests.
+- `tests/index.html` dans le navigateur : 134 tests.
 - `tests/runner.js` peut aussi tourner sous Node avec un petit script.
 - `scripts/check-conformite.sh` vérifie l'absence de WebRTC direct, de `fetch`/XHR, d'import dynamique, de CDN et de scripts inline.
 
@@ -90,8 +91,8 @@ Prévoir un partage de connexion : si le réseau bloque le serveur de signalisat
 
 ## Limites connues (état au 22 déc. 2026)
 
-- **Tournoi** : la création, les inscriptions, le tirage de l'arbre et l'affectation des matchs fonctionnent entre navigateurs. Le lancement automatique des parties et la remontée des résultats au bracket restent à brancher.
-- **Arcade en ligne** : le défi entre deux pairs n'est pas encore relié à l'interface ; le repli contre l'adversaire simulé et la carte fonctionnent.
-- **Pause / reprise / forfait sur déconnexion** : les méthodes existent dans le contrôleur de partie, mais ne sont pas encore accessibles depuis l'interface ; l'abandon et le chrono automatique fonctionnent.
-- **Réglages** : le thème est appliqué et conservé ; le style des bâtonnets et les sons sont enregistrés mais pas encore exploités par les vues.
-- **Validation réelle** : salon à 2 joueurs + spectateur en direct, partie complète, écran de fin, rejeu JSON, tableau de bord, arcade contre le bot et absence de débordement horizontal sur les pages principales (390/768/1280) ont été vérifiés dans Chrome headless avec plusieurs profils. La recette complète sur 3 navigateurs, 2 appareils et 2 réseaux reste à faire, ainsi que les essais tournoi et pause/reprise de bout en bout.
+- **Découverte des pairs** : le serveur de signalisation PeerJS public ne permet pas de lister les joueurs. L'annuaire Arcade est local et s'alimente par les salons rencontrés, les tournois et les échanges `DIR_SHARE` ; deux nouveaux joueurs sans référence commune se rabattent sur l'adversaire simulé.
+- **Scores auto-déclarés** : les scores de l'annuaire et du classement ne sont pas vérifiés par un tiers.
+- **Réseau** : la recette complète sur 3 navigateurs, 2 appareils et 2 réseaux physiques reste à faire ; un réseau qui bloque la signalisation PeerJS fait échouer la connexion (l'Arcade contre le bot reste disponible).
+- **Tournoi** : le flux complet est validé à 4 joueurs ; les arbres 8 et 16 sont couverts par les tests unitaires mais pas encore joués de bout en bout dans 8 ou 16 navigateurs.
+- **Partage réseau** : en cas de coupure simultanée des deux côtés, chaque navigateur applique localement la règle de forfait ; il n'y a pas de serveur pour arbitrer.
