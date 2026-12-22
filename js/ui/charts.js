@@ -1,7 +1,4 @@
-/**
- * Seul module autorisé à appeler `new Chart(...)` (archi §16).
- * Les couleurs sont lues dans les variables CSS du thème courant.
- */
+// Seul module qui appelle new Chart(...).
 function ChartCtor() {
   return globalThis.Chart || null;
 }
@@ -12,6 +9,13 @@ function themeColor(name, fallback) {
     if (value) return value;
   }
   return fallback;
+}
+
+function extend(target, source) {
+  for (var key in source) {
+    if (Object.prototype.hasOwnProperty.call(source, key)) target[key] = source[key];
+  }
+  return target;
 }
 
 function commonOptions() {
@@ -40,7 +44,7 @@ export function createDoughnut(canvas, wins, losses) {
         borderWidth: 2
       }]
     },
-    options: Object.assign({ cutout: '68%' }, commonOptions())
+    options: extend({ cutout: '68%' }, commonOptions())
   });
 }
 
@@ -58,7 +62,7 @@ export function createBars(canvas, rows) {
         borderRadius: 6
       }]
     },
-    options: Object.assign({
+    options: extend({
       plugins: { legend: { display: false } },
       scales: {
         y: { beginAtZero: true, ticks: { color: themeColor('--text-muted', '#a9b5ab') } },
@@ -85,7 +89,7 @@ export function createLine(canvas, series) {
         pointRadius: 3
       }]
     },
-    options: Object.assign({
+    options: extend({
       scales: {
         y: { beginAtZero: false, ticks: { color: themeColor('--text-muted', '#a9b5ab') } },
         x: { ticks: { color: themeColor('--text-muted', '#a9b5ab') } }

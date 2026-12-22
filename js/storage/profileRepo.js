@@ -1,8 +1,3 @@
-/**
- * Sauvegarde du profil (archi §14.2, *Should*) : profil + réglages +
- * historique de score + annuaire dans un seul fichier JSON.
- * Aucun appel réseau : la sortie est un Blob via js/utils/files.js.
- */
 import { CONFIG } from '../app/config.js';
 var DATA_VERSION = CONFIG.DATA_VERSION;
 import { getProfile, saveProfile, getSettings, saveSettings } from './local.js';

@@ -1,4 +1,3 @@
-/** Historique des variations de score (archi §14.2). */
 import { add, getAll, getByIndex } from './db.js';
 
 export function record(entry) {

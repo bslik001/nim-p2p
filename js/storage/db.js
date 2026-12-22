@@ -1,7 +1,3 @@
-/**
- * IndexedDB nimdb v1 (archi §14.2). API Promise minimaliste, sans bibliothèque.
- * Magasins: games, scoreHistory, directory, tournaments.
- */
 export var DB_NAME = 'nimdb';
 export var DB_VERSION = 1;
 export var STORES = ['games', 'scoreHistory', 'directory', 'tournaments'];
@@ -13,7 +9,6 @@ var INDEXES = {
   tournaments: { date: 'date' }
 };
 
-/** Clé primaire de chaque magasin (archi §14.2). */
 var KEY_PATHS = {
   games: 'gameId',
   scoreHistory: 'id',
