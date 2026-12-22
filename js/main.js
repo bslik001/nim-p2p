@@ -19,6 +19,7 @@ import { renderSettings } from './ui/views/settingsView.js';
 import { renderHistory } from './ui/views/historyView.js';
 import { renderRanking } from './ui/views/rankingView.js';
 import { renderEnd } from './ui/views/endView.js';
+import { renderAbout } from './ui/views/aboutView.js';
 import { installResultWatcher } from './app/resultWatcher.js';
 import { installDiagnostics } from './ui/diagnostics.js';
 
@@ -149,7 +150,9 @@ function boot() {
   addRoute('/settings', function () {
     mount(function (root) { return renderSettings(root); });
   });
-  addRoute('/about', renderAbout);
+  addRoute('/about', function () {
+    mount(function (root) { renderAbout(root); });
+  });
 
   setNotFound(function () {
     mount(function (root) {
@@ -238,17 +241,6 @@ function renderError(root, message) {
       '<h1 class="card__title">Impossible de continuer</h1>' +
       '<p class="muted mt-3">' + escapeHtml(message) + '</p>' +
       '<a class="btn btn--primary mt-4" href="#/">Retour à l\'accueil</a>' +
-    '</section>';
-}
-
-function renderAbout(root) {
-  root.innerHTML =
-    '<section class="card">' +
-      '<p class="kicker">À propos</p>' +
-      '<h1 class="card__title">Nim P2P</h1>' +
-      '<p class="mt-3">Jeu de Nim en pair-à-pair. Aucune donnée de partie n\'est envoyée à un serveur applicatif.</p>' +
-      '<p class="muted mt-3">La mise en relation utilise PeerJS (signalisation publique) ; les données de jeu transitent ensuite directement entre les deux navigateurs.</p>' +
-      '<p class="muted small mt-3">Version ' + escapeHtml(CONFIG.APP_VERSION) + '</p>' +
     '</section>';
 }
 
