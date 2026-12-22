@@ -1,59 +1,86 @@
-# Nim P2P — Plateforme E-Sport (ISI3195)
+# Nim P2P — Jeu de Nim en pair-à-pair
 
-Application web de **Jeu de Nim décentralisée (P2P)** : deux navigateurs s'affrontent en temps réel sans serveur applicatif ni base de données. Inspirée de chess.com.
+Projet ISI3195 : application web du jeu de Nim à deux joueurs, sans serveur ni base de données.
+Les deux navigateurs se connectent directement avec PeerJS. Le stockage (profil, historique, classement) reste dans le navigateur.
 
 ## Équipe
-- **M1 (coordinateur)** : Basile — `m.basile.j@gmail.com` (GitHub handle : `@TODO-M1`)
-- **M2 — Moteur & équité** : `@TODO-M2`
-- **M3 — Réseau & temps réel** : `@TODO-M3`
-- **M4 — UI/UX cœur** : `@TODO-M4`
-- **M5 — Parcours & compétition** : `@TODO-M5`
-- **M6 — Données & analyse** : `@TODO-M6`
 
-> Les handles GitHub seront ajoutés dans `docs/equipe.md` dès réception.
+| Rôle | Membre | GitHub |
+|---|---|---|
+| M1 — Coordinateur (socle, intégration, tests) | Basile | @TODO-M1 |
+| M2 — Moteur & équité | | @TODO-M2 |
+| M3 — Réseau & temps réel | | @TODO-M3 |
+| M4 — UI/UX cœur | | @TODO-M4 |
+| M5 — Parcours & compétition | | @TODO-M5 |
+| M6 — Données & analyse | | @TODO-M6 |
 
-## Contraintes du sujet (non négociables)
-- Aucun framework JS (React/Vue/Angular/Svelte…) — **JavaScript natif ES Modules**.
-- Aucun thème CSS existant (Bootstrap/Tailwind autorisés sans thème).
-- Aucun backend avec base de données ; calcul et stockage dans le navigateur.
-- P2P : **PeerJS uniquement** (aucun appel direct à l'API WebRTC).
-- Statistiques/graphiques : **Chart.js uniquement**.
-- Empreintes : **Web Crypto API** autorisée.
-- **Aucun `fetch` dans le code de l'application** (décision équipe/prof) : les locales sont des modules ES, les fichiers sont lus via `File`/`Blob`, les téléchargements via `Blob` + `URL.createObjectURL`.
-- Livrables : dépôt GitHub Education + PowerPoint.
+## Lancer le projet
 
-## Preuves de conformité (à maintenir)
-- `grep -R "RTCPeerConnection" js/` → vide (PeerJS isolé dans `js/network/peerClient.js`).
-- `grep -R "fetch(\|XMLHttpRequest" js/` → vide.
-- `scripts/check-conformite.sh` rejoue ces contrôles.
-
-## Installation locale
-`crypto.subtle` (empreintes) exige un contexte sécurisé : **HTTPS ou `http://localhost`**.
-Ouvrir `index.html` en `file://` ou par une IP LAN en HTTP ne fonctionne pas pour les empreintes.
+Il faut un serveur local (les modules ES et `crypto.subtle` ne marchent pas en `file://`).
 
 ```bash
 python3 -m http.server 8000
-# puis ouvrir http://localhost:8000
 ```
 
-## Démonstration
-- Utiliser **deux navigateurs différents** (ou un profil privé), jamais 2 onglets du même navigateur (`localStorage` partagé).
-- Tester sur 2 réseaux (Wi-Fi + hot-spot) pour la connexion P2P.
+Puis ouvrir `http://localhost:8000` dans deux navigateurs différents (ou deux profils), car `localStorage` est partagé entre les onglets d'un même navigateur.
 
-## Structure
-Voir `docs/dossier_architecture_nim_p2p.md` (§5) et `docs/plan_projet_nim_p2p.md`.
+Les tests sont dans `http://localhost:8000/tests/`.
 
-## Dépendances (figées, copiées en local, pas de CDN)
-- PeerJS — `vendor/peerjs.min.js` (voir `vendor/VERSIONS.md`)
-- Chart.js — `vendor/chart.umd.js` (voir `vendor/VERSIONS.md`)
+```bash
+bash scripts/check-conformite.sh
+```
 
-## Documentation
-- `docs/expression_des_besoins_nim_p2p.md`
-- `docs/cahier_des_charges_nim_p2p.md`
-- `docs/dossier_architecture_nim_p2p.md`
-- `docs/dossier_conception_uml_nim_p2p.md`
-- `docs/specification_interface_nim_p2p.md`
-- `docs/plan_projet_nim_p2p.md`
-- `docs/decisions_verrouillees.md`
-- `docs/contrats_modules.md`
-- `docs/journal.md`
+## Ce que contient le projet
+
+- `js/app/` : configuration, routeur, état, bus d'événements, session, traductions
+- `js/domain/` : règles du Nim, génération du plateau, empreintes SHA-256, score, rejeu, suspect, tableau de tournoi, bot
+- `js/network/` : protocole, transport, PeerJS, horloge, heartbeat
+- `js/controllers/` : salon, partie, arcade, tournoi, résultat, statistiques, replay
+- `js/storage/` : sauvegarde locale et IndexedDB
+- `js/ui/` et `css/` : pages et styles
+- `locales/` : textes en français
+- `vendor/` : PeerJS et Chart.js (copiés en local, pas de CDN)
+- `tests/` : tests unitaires et scénarios
+
+## Contraintes respectées
+
+- JavaScript natif en modules ES, sans framework.
+- CSS écrit à la main, sans thème externe.
+- PeerJS uniquement pour le P2P (aucun appel direct à `RTCPeerConnection`).
+- Chart.js uniquement pour les graphiques.
+- Web Crypto pour les empreintes.
+- Aucun `fetch` ni `XMLHttpRequest` dans l'application : les textes sont des modules JS, les fichiers passent par `File`/`Blob` et les téléchargements par `URL.createObjectURL`.
+- Pas de script inline dans `index.html` (CSP).
+
+En cours, on a vu AJAX avec `XMLHttpRequest`, mais le sujet interdit les appels réseau applicatifs : toute la communication passe par PeerJS.
+
+## Fonctionnalités
+
+- Salon privé avec code, rôles hôte / invité / spectateur.
+- Démarrage de partie avec engagement-révélation (commit-reveal) de la graine.
+- Partie en temps réel : coups vérifiés par chaîne d'empreintes, chrono, pause, Joker.
+- Score local, écran de fin, historique, classement, export/import de parties (JSON et CSV).
+- Rejeu d'une partie coup par coup avec vérification des empreintes.
+- Arcade contre un adversaire simulé, tournoi à 4, 8 ou 16 joueurs.
+- Textes en français, thèmes clair/sombre.
+
+## Tests
+
+- `tests/index.html` dans le navigateur.
+- `tests/runner.js` peut aussi tourner sous Node avec un petit script.
+- `scripts/check-conformite.sh` vérifie l'absence de WebRTC direct, de `fetch`/XHR, d'import dynamique, de CDN et de scripts inline.
+
+## Démo
+
+1. Créer un salon dans le navigateur A.
+2. Rejoindre avec le code dans le navigateur B.
+3. Lancer la partie et jouer jusqu'à l'écran de fin.
+4. Montrer le rejeu, l'historique, le classement, l'arcade et un tournoi à 4.
+
+Prévoir un partage de connexion : si le réseau bloque le serveur de signalisation PeerJS, la connexion échoue.
+
+## Limites connues
+
+- Le tournoi à 4/8/16 et l'arcade entre deux pairs n'ont pas encore été testés avec plusieurs navigateurs réels.
+- La reprise après déconnexion et le mode spectateur restent à vérifier en conditions réelles.
+- L'import d'un fichier exporté n'a été testé qu'avec des parties générées par l'application.

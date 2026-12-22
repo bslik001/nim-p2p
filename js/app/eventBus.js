@@ -1,7 +1,3 @@
-/**
- * Bus d'événements applicatif (EventTarget).
- * Noms recommandés : peer:*, room:*, game:*, net:*, tournament:*, ui:*.
- */
 export var bus = new EventTarget();
 
 export function emit(name, detail) {

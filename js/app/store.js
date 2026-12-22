@@ -1,8 +1,3 @@
-/**
- * Store applicatif simple (objet partagé).
- * Les vues lisent getState() et mettent à jour via setState().
- */
-
 var state = {
   profile: null,
   settings: null,
