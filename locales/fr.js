@@ -26,6 +26,7 @@ var fr = {
   'common.copied': 'Code du salon copié',
   'common.close': 'Fermer',
   'common.retry': 'Réessayer',
+  'nav.homeAria': 'Nim, accueil',
   'nav.play': 'Jouer',
   'nav.arcade': 'Arcade',
   'nav.tournaments': 'Tournois',

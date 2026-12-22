@@ -1,6 +1,7 @@
 import fr from '../../locales/fr.js';
+import en from '../../locales/en.js';
 
-var catalogs = { fr: fr };
+var catalogs = { fr: fr, en: en };
 var currentLang = 'fr';
 
 export function initI18n(lang) {
