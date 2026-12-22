@@ -33,9 +33,11 @@ export function renderEnd(container, params, ctx) {
     var players = Array.isArray(game.joueurs) ? game.joueurs : [];
     var host = players[0] || { pseudo: 'Hôte' };
     var guest = players[1] || { pseudo: 'Invité' };
-    var won = game.resultat.vainqueur === 'HOST';
-    var winner = won ? host : guest;
-    var loser = won ? guest : host;
+    var localRole = game.localRole === 'GUEST' ? 'GUEST' : 'HOST';
+    var won = game.resultat.vainqueur === localRole;
+    var hostWon = game.resultat.vainqueur === 'HOST';
+    var winner = hostWon ? host : guest;
+    var loser = hostWon ? guest : host;
 
     var times = [];
     for (var i = 0; i < game.coups.length; i++) {

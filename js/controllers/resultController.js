@@ -22,6 +22,7 @@ export function saveResult(input) {
     seed: i.seed,
     modeInitial: i.mode,
     plateauInitial: i.board,
+    config: i.config || undefined,
     coups: events.map(function (e) {
       return {
         idx: e.idx, kind: e.kind, joueur: e.joueur, ligne: e.ligne, qte: e.qte,
@@ -37,6 +38,7 @@ export function saveResult(input) {
       type: type,
       finalHash: String(i.finalHash || '').toUpperCase()
     },
+    localRole: i.myRole || 'HOST',
     arcade: i.arcade || null,
     tournoi: i.tournoi || null
   });

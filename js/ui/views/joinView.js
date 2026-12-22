@@ -32,6 +32,7 @@ export function renderJoin(container, params, ctx) {
       return;
     }
     var result = ctx.join(code, {
+      peerId: profile.peerId || '',
       pseudo: pseudo,
       avatar: pseudo.slice(0, 2).toUpperCase(),
       score: profile.score

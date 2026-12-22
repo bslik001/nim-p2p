@@ -20,6 +20,7 @@ export function createTournamentController(options) {
   var onResult = o.onResult || function () {};
   var seq = 0;
   var myId = profile.peerId || '';
+  var finishedNotified = false;
 
   var state = {
     code: code,
@@ -72,7 +73,7 @@ export function createTournamentController(options) {
 
   function register(from, p) {
     if (role !== 'HOST') return;
-    var peerId = p.peerId || from;
+    var peerId = from;
     var existing = find(peerId);
 
     if (state.status !== STATUS.OPEN) {
@@ -124,6 +125,7 @@ export function createTournamentController(options) {
     if (!built.ok) return { ok: false, reason: built.reason };
     state.bracket = built.bracket;
     state.status = STATUS.STARTED;
+    finishedNotified = false;
     assignRound(0);
     publish();
     broadcast();
@@ -145,18 +147,83 @@ export function createTournamentController(options) {
   }
 
   function onMatchRoom(from, p) {
+    if (role !== 'HOST') return;
     var info = matchInfo(p.matchId);
     if (!info) return;
-    state.rooms[p.matchId] = String(p.code || '');
-    var guest = peerOfSlot(info.match, 'b');
-    if (guest) send('T_MATCH_START', { matchId: p.matchId, code: p.code }, guest);
+    var match = info.match;
+    if (match.winner || match.status !== 'EN_COURS') return;
+    if (!match.a || from !== match.a.peerId) return;
+    if (!/^nim-[A-Z0-9]{6}$/.test(String(p.code || ''))) return;
+    state.rooms[p.matchId] = String(p.code);
+    if (match.b) send('T_MATCH_START', { matchId: p.matchId, code: p.code }, match.b.peerId);
     publish();
+    broadcast();
   }
 
-  
+  function announceMatchRoom(matchId, roomCode) {
+    if (role === 'HOST') return false;
+    if (!/^nim-[A-Z0-9]{6}$/.test(String(roomCode || ''))) return false;
+    return send('T_MATCH_ROOM', { matchId: matchId, code: roomCode });
+  }
+
+  function podiumOf(bracket) {
+    if (!bracket || !bracket.rounds || !bracket.rounds.length) return null;
+    var finalRound = bracket.rounds[bracket.rounds.length - 1];
+    var finalMatch = finalRound && finalRound[0];
+    var champion = bracket.champion || null;
+    var runnerUp = null;
+    if (finalMatch && finalMatch.winner) {
+      runnerUp = finalMatch.winner.peerId === (finalMatch.a && finalMatch.a.peerId)
+        ? finalMatch.b : finalMatch.a;
+    }
+    var semifinalists = [];
+    if (bracket.rounds.length >= 2) {
+      var semis = bracket.rounds[bracket.rounds.length - 2];
+      for (var i = 0; i < semis.length; i++) {
+        var sm = semis[i];
+        if (!sm.winner) continue;
+        var loser = sm.winner.peerId === (sm.a && sm.a.peerId) ? sm.b : sm.a;
+        if (loser) semifinalists.push(loser);
+      }
+    }
+    return { champion: champion, runnerUp: runnerUp, semifinalists: semifinalists };
+  }
+
+  function finishIfNeeded() {
+    if (state.status !== STATUS.FINISHED || finishedNotified) return;
+    finishedNotified = true;
+    var podium = podiumOf(state.bracket);
+    var list = state.participants;
+    for (var i = 0; i < list.length; i++) {
+      send('T_FINISHED', { champion: state.bracket.champion, podium: podium }, list[i].peerId);
+    }
+    onFinished({ champion: state.bracket.champion, podium: podium });
+  }
+
+  function applyWinner(matchId, info, winnerPeer) {
+    var res = advance(state.bracket, matchId, winnerPeer);
+    if (!res.ok) return res;
+    var nextRound = info.round + 1;
+    if (nextRound < state.bracket.rounds.length) {
+      assignRound(nextRound);
+    } else {
+      state.status = STATUS.FINISHED;
+    }
+    var idx = state.litige.indexOf(matchId);
+    if (idx !== -1) state.litige.splice(idx, 1);
+    return { ok: true };
+  }
+
   function submitResult(from, p) {
+    if (role !== 'HOST') return Promise.resolve({ ok: false, reason: 'NOT_HOST' });
     var info = matchInfo(p.matchId);
     if (!info) return Promise.resolve({ ok: false, reason: 'MATCH_NOT_FOUND' });
+    var match = info.match;
+    if (!match.a || !match.b) return Promise.resolve({ ok: false, reason: 'SLOT_EMPTY' });
+    if (from !== match.a.peerId && from !== match.b.peerId) {
+      return Promise.resolve({ ok: false, reason: 'NOT_PLAYER' });
+    }
+    if (match.winner) return Promise.resolve({ ok: false, reason: 'ALREADY_SET' });
 
     var game = p.game;
     return verifyReplay(game).then(function (check) {
@@ -167,27 +234,64 @@ export function createTournamentController(options) {
         onResult({ matchId: p.matchId, litige: true, reason: check.reason });
         return { ok: false, reason: check.reason };
       }
+      if (!check.winner) {
+        if (state.litige.indexOf(p.matchId) === -1) state.litige.push(p.matchId);
+        publish();
+        broadcast();
+        onResult({ matchId: p.matchId, litige: true, reason: 'NO_WINNER' });
+        return { ok: false, reason: 'NO_WINNER' };
+      }
 
       var winnerRole = check.winner === 'HOST' ? 'HOST' : 'GUEST';
-      var winnerPeer = peerOfSlot(info.match, winnerRole === 'HOST' ? 'a' : 'b');
+      var winnerPeer = peerOfSlot(match, winnerRole === 'HOST' ? 'a' : 'b');
+      var applied = applyWinner(p.matchId, info, winnerPeer);
+      if (!applied.ok) return { ok: false, reason: applied.reason };
       state.results[p.matchId] = { winnerRole: winnerRole, winnerPeer: winnerPeer };
-
-      var res = advance(state.bracket, p.matchId, winnerPeer);
-      if (!res.ok) return { ok: false, reason: res.reason };
-
-      var nextRound = info.round + 1;
-      if (nextRound < state.bracket.rounds.length) {
-        assignRound(nextRound);
-      } else {
-        state.status = STATUS.FINISHED;
-        onFinished({ champion: state.bracket.champion });
-      }
 
       publish();
       broadcast();
       onResult({ matchId: p.matchId, winnerPeer: winnerPeer, litige: false });
+      finishIfNeeded();
       return { ok: true, winnerPeer: winnerPeer };
     });
+  }
+
+  function arbitrate(matchId, slot) {
+    if (role !== 'HOST') return { ok: false, reason: 'NOT_HOST' };
+    var info = matchInfo(matchId);
+    if (!info) return { ok: false, reason: 'MATCH_NOT_FOUND' };
+    var match = info.match;
+    if (match.winner) return { ok: false, reason: 'ALREADY_SET' };
+    if (!match.a || !match.b) return { ok: false, reason: 'SLOT_EMPTY' };
+    if (slot !== 'a' && slot !== 'b') return { ok: false, reason: 'BAD_SLOT' };
+    var winner = match[slot];
+    var applied = applyWinner(matchId, info, winner.peerId);
+    if (!applied.ok) return applied;
+    state.results[matchId] = { winnerRole: slot === 'a' ? 'HOST' : 'GUEST', winnerPeer: winner.peerId, arbitrated: true };
+    publish();
+    broadcast();
+    onResult({ matchId: matchId, winnerPeer: winner.peerId, litige: false, arbitrated: true });
+    finishIfNeeded();
+    return { ok: true, winnerPeer: winner.peerId };
+  }
+
+  function reopenMatch(matchId) {
+    if (role !== 'HOST') return { ok: false, reason: 'NOT_HOST' };
+    var info = matchInfo(matchId);
+    if (!info) return { ok: false, reason: 'MATCH_NOT_FOUND' };
+    var match = info.match;
+    if (match.winner) return { ok: false, reason: 'ALREADY_SET' };
+    if (!match.a || !match.b) return { ok: false, reason: 'SLOT_EMPTY' };
+    var idx = state.litige.indexOf(matchId);
+    if (idx !== -1) state.litige.splice(idx, 1);
+    delete state.rooms[matchId];
+    delete state.results[matchId];
+    match.status = 'EN_COURS';
+    send('T_MATCH_ASSIGN', { matchId: match.id, role: 'HOST', opponent: match.b.pseudo }, match.a.peerId);
+    send('T_MATCH_ASSIGN', { matchId: match.id, role: 'GUEST', opponent: match.a.pseudo }, match.b.peerId);
+    publish();
+    broadcast();
+    return { ok: true };
   }
 
   function pendingMatches() {
@@ -247,6 +351,10 @@ export function createTournamentController(options) {
         state.litige = p.litige || state.litige;
         state.version = p.version;
         publish();
+        if (state.status === STATUS.FINISHED && !finishedNotified) {
+          finishedNotified = true;
+          onFinished({ champion: state.bracket && state.bracket.champion, podium: podiumOf(state.bracket) });
+        }
       }
       return;
     }
@@ -275,15 +383,26 @@ export function createTournamentController(options) {
 
     if (msg.t === 'T_FINISHED') {
       state.status = STATUS.FINISHED;
-      onFinished({ champion: p.champion });
+      var podium = p.podium || podiumOf(state.bracket);
+      if (!finishedNotified) {
+        finishedNotified = true;
+        onFinished({ champion: p.champion || (state.bracket && state.bracket.champion), podium: podium });
+      }
       publish();
       return;
     }
 
     if (msg.t === 'T_LEAVE') {
       if (role !== 'HOST') return;
-      var target = find(p.peerId || from);
-      if (target) target.connected = false;
+      var target = find(from);
+      if (target) {
+        if (state.status === STATUS.OPEN) {
+          var pos = state.participants.indexOf(target);
+          if (pos !== -1) state.participants.splice(pos, 1);
+        } else {
+          target.connected = false;
+        }
+      }
       publish();
       broadcast();
       return;
@@ -316,6 +435,10 @@ export function createTournamentController(options) {
     leave: leave,
     sendResult: sendResult,
     onMatchRoom: onMatchRoom,
+    announceMatchRoom: announceMatchRoom,
+    arbitrate: arbitrate,
+    reopenMatch: reopenMatch,
+    podium: function () { return podiumOf(state.bracket); },
     pendingMatches: pendingMatches,
     destroy: function () {
       if (transport && transport.onMessage) transport.onMessage(null);
@@ -326,7 +449,7 @@ export function createTournamentController(options) {
 export function installTournamentHandler(controller, transport) {
   if (!transport || !transport.onMessage) return;
   transport.onMessage(function (from, msg) {
-    if (msg && msg.t === 'T_MATCH_ROOM') controller.onMatchRoom(from, msg);
+    if (msg && msg.t === 'T_MATCH_ROOM') controller.onMatchRoom(from, msg.p || {});
     else controller.receive(from, msg);
   });
 }

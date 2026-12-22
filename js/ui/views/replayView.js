@@ -102,6 +102,19 @@ export function renderReplay(container) {
     metaEl.appendChild(el('span', '', 'Partie ' + s.game.gameId));
     metaEl.appendChild(document.createTextNode(' · '));
     metaEl.appendChild(el('span', '', 'Graine ' + s.game.seed));
+    if (s.game.config) {
+      metaEl.appendChild(document.createTextNode(' · '));
+      metaEl.appendChild(el('span', '', 'Coup ' + Math.round((s.game.config.moveMs || 0) / 1000) +
+        ' s / reconnexion ' + Math.round((s.game.config.graceMs || 0) / 1000) + ' s'));
+    }
+    if (s.game.arcade) {
+      metaEl.appendChild(document.createTextNode(' · '));
+      metaEl.appendChild(el('span', 'badge', 'Arcade'));
+    }
+    if (s.game.tournoi) {
+      metaEl.appendChild(document.createTextNode(' · '));
+      metaEl.appendChild(el('span', 'badge', 'Tournoi ' + (s.game.tournoi.matchId || '')));
+    }
     if (slide) {
       var evt = slide.event;
       var label = evt.kind === 'JOKER' ? 'Joker' : 'L' + (evt.ligne + 1) + ' −' + evt.qte;

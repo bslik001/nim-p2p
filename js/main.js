@@ -1,10 +1,12 @@
 import { CONFIG, validateConfig } from './app/config.js';
-import { initI18n, t } from './app/i18n.js';
+import { initI18n, t, getLang } from './app/i18n.js';
+import { applyPreferences } from './app/preferences.js';
 import { addRoute, start as startRouter, setNotFound } from './app/router.js';
 import { setState } from './app/store.js';
-import { createRoom, joinRoom, closeSession, getSession, startBotGame } from './app/session.js';
+import { createRoom, joinRoom, closeSession, getSession, startBotGame, getResumableSession, resumeSession, discardSavedSession, openArcadeIdentity, closeArcadeIdentity, acceptArcadeChallenge, joinArcadeRoom } from './app/session.js';
 import { renderArcade } from './ui/views/arcadeView.js';
 import { getProfile, saveProfile, getSettings } from './storage/local.js';
+import { toast, setGlobalBanner } from './ui/notify.js';
 import { escapeHtml } from './utils/dom.js';
 import { renderLobby } from './ui/views/lobbyView.js';
 import { renderJoin } from './ui/views/joinView.js';
@@ -18,6 +20,7 @@ import { renderHistory } from './ui/views/historyView.js';
 import { renderRanking } from './ui/views/rankingView.js';
 import { renderEnd } from './ui/views/endView.js';
 import { installResultWatcher } from './app/resultWatcher.js';
+import { installDiagnostics } from './ui/diagnostics.js';
 
 var cleanupView = null;
 
@@ -25,14 +28,14 @@ function boot() {
   var cfg = validateConfig();
   if (!cfg.ok) console.error('[config] invalide', cfg.errors);
 
-  var lang = initI18n('fr');
+  var settings = applyPreferences(getSettings());
+  var lang = getLang();
   var profile = getProfile();
   if (!profile.peerId) {
     profile.peerId = 'u-' + Math.random().toString(36).slice(2, 12).toUpperCase();
     saveProfile(profile);
   }
   setState({ profile: profile, ui: { route: null, loading: false, banner: null, modal: null } });
-  document.documentElement.setAttribute('data-theme', getSettings().theme === 'light' ? 'light' : 'dark');
   var peerEl = document.getElementById('header-peer-id');
   if (peerEl) peerEl.textContent = profile.peerId;
   var avatarEl = document.getElementById('header-avatar');
@@ -83,7 +86,9 @@ function boot() {
       mount(function (root) { renderError(root, 'Aucune partie en cours.'); });
       return;
     }
-    mount(function (root) { return renderGame(root, null, { session: getSession }); });
+    mount(function (root) {
+      return renderGame(root, null, { session: getSession, leave: closeSession });
+    });
     setActiveNav('lobby');
   });
 
@@ -91,16 +96,29 @@ function boot() {
     mount(function (root) { return renderEnd(root, params); });
   });
   addRoute('/arcade', function () {
+    var identity = openArcadeIdentity(getProfile());
     mount(function (root) {
       return renderArcade(root, null, {
-        arcadeTransport: function () {
-          var s = getSession();
-          return s.transport && typeof s.selfId === 'string' && s.selfId.indexOf('u-') === 0
-            ? s.transport : null;
-        },
-        startBot: function (p) {
-          var res = startBotGame(p);
+        arcadeTransport: function () { return identity; },
+        closeIdentity: closeArcadeIdentity,
+        startBot: function (p, options) {
+          var res = startBotGame(p, options || {});
           if (res && res.ok) location.hash = '#/game';
+        },
+        joinArcade: function (code) {
+          var res = joinArcadeRoom(code, getProfile());
+          if (res && res.ok) location.hash = '#/room/' + encodeURIComponent(res.code);
+        },
+        acceptArcadeChallenge: function () {
+          var s = getSession();
+          if (s.room || s.tournament) return { ok: false, reason: 'BUSY' };
+          var res = acceptArcadeChallenge(getProfile());
+          if (res && res.ok) {
+            setTimeout(function () {
+              location.hash = '#/room/' + encodeURIComponent(res.code);
+            }, 350);
+          }
+          return res;
         }
       });
     });
@@ -145,6 +163,40 @@ function boot() {
   });
 
   installResultWatcher();
+  installDiagnostics();
+
+  var saved = getResumableSession();
+  if (saved) {
+    var hash = location.hash || '';
+    if (hash.indexOf('#/game') === 0 || hash.indexOf('#/room/') === 0) {
+      var resumed = resumeSession(profile);
+      if (!resumed.ok) {
+        discardSavedSession();
+        toast('Reprise de session impossible : ' + resumed.reason, 'danger');
+      }
+    } else {
+      setGlobalBanner('Une partie en cours peut être reprise.', 'warn', {
+        id: 'banner-resume-session',
+        label: 'Reprendre la partie',
+        onClick: function () {
+          var r = resumeSession(getProfile());
+          setGlobalBanner('');
+          if (r.ok) location.hash = '#/game';
+          else toast('Reprise impossible : ' + r.reason, 'danger');
+        }
+      });
+    }
+  }
+
+  window.addEventListener('error', function (ev) {
+    var msg = ev && ev.message ? ev.message : 'erreur inconnue';
+    toast('Erreur inattendue : ' + msg, 'danger');
+  });
+  window.addEventListener('unhandledrejection', function (ev) {
+    var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'promesse rejetée';
+    toast('Erreur inattendue : ' + reason, 'danger');
+  });
+
   startRouter();
   console.info('[nim] boot v' + CONFIG.APP_VERSION + ' (' + lang + ')');
 }

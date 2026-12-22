@@ -40,6 +40,7 @@ export function buildGameExport(data) {
     plateauInitial: Array.isArray(d.plateauInitial) ? d.plateauInitial.slice() : [],
     coups: coups,
     resultat: d.resultat || { vainqueur: null, type: 'NORMAL', finalHash: '' },
+    localRole: d.localRole === 'HOST' || d.localRole === 'GUEST' ? d.localRole : null,
     arcade: d.arcade || null,
     tournoi: d.tournoi || null
   };
@@ -124,16 +125,48 @@ export function verifyReplay(game) {
   return step();
 }
 
+function metaJson(value) {
+  if (!value) return null;
+  try {
+    return JSON.parse(value);
+  } catch (e) {
+    return null;
+  }
+}
+
 export function toCsv(game) {
+  var host = (game.joueurs && game.joueurs[0]) || {};
+  var guest = (game.joueurs && game.joueurs[1]) || {};
+  var config = game.config || {};
+  var resultat = game.resultat || {};
   var lines = [
     '# version: ' + game.version,
     '# gameId: ' + game.gameId,
+    '# date: ' + (game.date || ''),
+    '# roomCode: ' + (game.roomCode || ''),
     '# seed: ' + game.seed,
     '# modeInitial: ' + game.modeInitial,
     '# plateauInitial: ' + game.plateauInitial.join(';'),
-    '# joueurHote: ' + ((game.joueurs[0] && game.joueurs[0].pseudo) || ''),
-    '# joueurInvite: ' + ((game.joueurs[1] && game.joueurs[1].pseudo) || ''),
-    '# resultat: ' + (game.resultat.vainqueur || ''),
+    '# config: ' + JSON.stringify({
+      moveMs: Number(config.moveMs) || CONFIG.MOVE_MS,
+      graceMs: Number(config.graceMs) || CONFIG.RECONNECT_MS
+    }),
+    '# joueurHote: ' + (host.pseudo || ''),
+    '# joueurHotePeerId: ' + (host.peerId || ''),
+    '# joueurHoteAvatar: ' + (host.avatar || ''),
+    '# joueurInvite: ' + (guest.pseudo || ''),
+    '# joueurInvitePeerId: ' + (guest.peerId || ''),
+    '# joueurInviteAvatar: ' + (guest.avatar || ''),
+    '# resultat: ' + (resultat.vainqueur || ''),
+    '# resultatType: ' + (resultat.type || 'NORMAL'),
+    '# finalHash: ' + (resultat.finalHash || ''),
+    '# categories: ' + JSON.stringify({
+      arcade: !!game.arcade,
+      tournoi: !!game.tournoi
+    }),
+    '# localRole: ' + (game.localRole || ''),
+    '# arcade: ' + JSON.stringify(game.arcade || null),
+    '# tournoi: ' + JSON.stringify(game.tournoi || null),
     'idx,kind,joueur,ligne,qte,tempsMs,auto,modeApres,plateauApres,hash'
   ];
   for (var i = 0; i < game.coups.length; i++) {
@@ -172,11 +205,17 @@ export function parseCsv(text) {
       qte: r[4] === '' ? null : Number(r[4]),
       tempsMs: Number(r[5]) || 0,
       auto: r[6] === '1',
-      modeApres: r[7],
+      modeApres: r[7] || null,
       plateauApres: r[8] ? r[8].split(';').map(Number) : [],
       hash: String(r[9] || '').toUpperCase()
     });
   }
+  var config = metaJson(meta.config) || {};
+  var categories = metaJson(meta.categories) || {};
+  var arcade = meta.arcade && meta.arcade !== 'null' ? metaJson(meta.arcade) : null;
+  var tournoi = meta.tournoi && meta.tournoi !== 'null' ? metaJson(meta.tournoi) : null;
+  if (!arcade && categories.arcade) arcade = { imported: true };
+  if (!tournoi && categories.tournoi) tournoi = { imported: true };
   return {
     version: Number(meta.version) || CONFIG.EXPORT_VERSION,
     gameId: meta.gameId || '',
@@ -184,11 +223,30 @@ export function parseCsv(text) {
     roomCode: meta.roomCode || '',
     seed: meta.seed || '',
     modeInitial: meta.modeInitial || MODE.MBOUTMAN,
-    config: { moveMs: CONFIG.MOVE_MS, graceMs: CONFIG.RECONNECT_MS },
-    joueurs: [{ pseudo: meta.joueurHote || 'Hôte' }, { pseudo: meta.joueurInvite || 'Invité' }],
+    config: {
+      moveMs: Number(config.moveMs) || CONFIG.MOVE_MS,
+      graceMs: Number(config.graceMs) || CONFIG.RECONNECT_MS
+    },
+    joueurs: [
+      {
+        role: 'HOST', pseudo: meta.joueurHote || 'Hôte',
+        peerId: meta.joueurHotePeerId || '', avatar: meta.joueurHoteAvatar || ''
+      },
+      {
+        role: 'GUEST', pseudo: meta.joueurInvite || 'Invité',
+        peerId: meta.joueurInvitePeerId || '', avatar: meta.joueurInviteAvatar || ''
+      }
+    ],
     plateauInitial: (meta.plateauInitial || '').split(';').filter(Boolean).map(Number),
     coups: coups,
-    resultat: { vainqueur: meta.resultat || null, type: 'NORMAL', finalHash: '' }
+    resultat: {
+      vainqueur: meta.resultat || null,
+      type: meta.resultatType || 'NORMAL',
+      finalHash: String(meta.finalHash || '').toUpperCase()
+    },
+    localRole: meta.localRole === 'HOST' || meta.localRole === 'GUEST' ? meta.localRole : null,
+    arcade: arcade,
+    tournoi: tournoi
   };
 }
 
