@@ -1,8 +1,4 @@
-/**
- * Client PeerJS (archi §6). Aucun appel direct à WebRTC : on passe uniquement
- * par la classe globale Peer fournie par vendor/peerjs.min.js.
- * Deux rôles : identité u-… et salon nim-… (ou tournoi tnm-…).
- */
+// Seul endroit qui utilise PeerJS (pas d'appel WebRTC direct).
 import { CONFIG } from '../app/config.js';
 
 export function randomCode(prefix, length) {
@@ -14,7 +10,6 @@ export function randomCode(prefix, length) {
   return prefix + out;
 }
 
-/** Hex aléatoire sécurisé pour les graines (contexte HTTPS/localhost). */
 export function randomHex(byteLength) {
   var bytes = new Uint8Array(byteLength);
   if (globalThis.crypto && crypto.getRandomValues) {
@@ -45,7 +40,6 @@ function peerOptions() {
   };
 }
 
-/** Enveloppe commune : interface Transport utilisée par les contrôleurs. */
 function wrapPeer(peer, opts) {
   var options = opts || {};
   var connections = {};
@@ -120,16 +114,18 @@ function available() {
   return typeof Peer !== 'undefined' && !!Peer;
 }
 
-/** Hôte : le pair porte le code du salon, il reçoit les connexions. */
 export function openRoomPeer(code, options) {
   if (!available()) return { error: 'PeerJS indisponible' };
   return wrapPeer(new Peer(code, peerOptions()), options);
 }
 
-/** Visiteur : son propre identifiant u-…, il se connecte au salon. */
 export function openGuestPeer(peerId, targetCode, options) {
   if (!available()) return { error: 'PeerJS indisponible' };
-  var opts = Object.assign({ incoming: false }, options || {});
+  var opts = { incoming: false };
+  var src = options || {};
+  for (var key in src) {
+    if (Object.prototype.hasOwnProperty.call(src, key)) opts[key] = src[key];
+  }
   var api = wrapPeer(new Peer(peerId, peerOptions()), opts);
   api.peer.on('open', function () {
     api.connect(targetCode);
@@ -137,7 +133,6 @@ export function openGuestPeer(peerId, targetCode, options) {
   return api;
 }
 
-/** Peer d'identité u-… : utilisé pour annuaire/Arcade (S6). */
 export function openIdentityPeer(pseudo) {
   var id = randomCode(CONFIG.PEER_PREFIX_USER, CONFIG.CODE_LEN_USER);
   return { id: id, pseudo: pseudo, peer: null };
