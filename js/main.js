@@ -4,7 +4,7 @@ import { addRoute, start as startRouter, setNotFound } from './app/router.js';
 import { setState } from './app/store.js';
 import { createRoom, joinRoom, closeSession, getSession, startBotGame } from './app/session.js';
 import { renderArcade } from './ui/views/arcadeView.js';
-import { getProfile, saveProfile } from './storage/local.js';
+import { getProfile, saveProfile, getSettings } from './storage/local.js';
 import { escapeHtml } from './utils/dom.js';
 import { renderLobby } from './ui/views/lobbyView.js';
 import { renderJoin } from './ui/views/joinView.js';
@@ -32,6 +32,11 @@ function boot() {
     saveProfile(profile);
   }
   setState({ profile: profile, ui: { route: null, loading: false, banner: null, modal: null } });
+  document.documentElement.setAttribute('data-theme', getSettings().theme === 'light' ? 'light' : 'dark');
+  var peerEl = document.getElementById('header-peer-id');
+  if (peerEl) peerEl.textContent = profile.peerId;
+  var avatarEl = document.getElementById('header-avatar');
+  if (avatarEl) avatarEl.textContent = String(profile.avatar || profile.pseudo || '?').slice(0, 1).toUpperCase();
 
   addRoute('/', function () {
     mount(function (root) { renderLobby(root); });
@@ -94,7 +99,8 @@ function boot() {
             ? s.transport : null;
         },
         startBot: function (p) {
-          startBotGame(p).then(function () { location.hash = '#/game'; });
+          var res = startBotGame(p);
+          if (res && res.ok) location.hash = '#/game';
         }
       });
     });

@@ -106,6 +106,10 @@ export function renderSettings(container) {
       graceMs: Number(container.querySelector('#set-grace').value) * 1000
     });
     document.documentElement.setAttribute('data-theme', container.querySelector('#set-theme').value);
+    var headerPeer = document.getElementById('header-peer-id');
+    if (headerPeer) headerPeer.textContent = profile.peerId;
+    var headerAvatar = document.getElementById('header-avatar');
+    if (headerAvatar) headerAvatar.textContent = avatar.slice(0, 1).toUpperCase();
     errorEl.textContent = '';
     feedback.textContent = 'Enregistré.';
   });

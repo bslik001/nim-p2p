@@ -42,6 +42,15 @@ bash scripts/check-conformite.sh
 - `vendor/` : PeerJS et Chart.js (copiés en local, pas de CDN)
 - `tests/` : tests unitaires et scénarios
 
+## Librairies
+
+| Librairie | Version | Fichier | Licence |
+|---|---:|---|---|
+| PeerJS | 1.5.4 | `vendor/peerjs.min.js` | MIT |
+| Chart.js | 4.4.9 | `vendor/chart.umd.js` | MIT |
+
+Les deux bibliothèques sont copiées en local (aucune URL CDN à l'exécution). Le détail des versions est dans `vendor/VERSIONS.md`.
+
 ## Contraintes respectées
 
 - JavaScript natif en modules ES, sans framework.
@@ -56,17 +65,17 @@ En cours, on a vu AJAX avec `XMLHttpRequest`, mais le sujet interdit les appels 
 
 ## Fonctionnalités
 
-- Salon privé avec code, rôles hôte / invité / spectateur.
+- Salon privé avec code, rôles hôte / invité / spectateur (le spectateur suit les coups en direct).
 - Démarrage de partie avec engagement-révélation (commit-reveal) de la graine.
-- Partie en temps réel : coups vérifiés par chaîne d'empreintes, chrono, pause, Joker.
+- Partie en temps réel : coups vérifiés par chaîne d'empreintes, chrono, Joker.
 - Score local, écran de fin, historique, classement, export/import de parties (JSON et CSV).
 - Rejeu d'une partie coup par coup avec vérification des empreintes.
-- Arcade contre un adversaire simulé, tournoi à 4, 8 ou 16 joueurs.
+- Arcade contre un adversaire simulé (repli local), tournoi à 4, 8 ou 16 joueurs (création, inscriptions, arbre).
 - Textes en français, thèmes clair/sombre.
 
 ## Tests
 
-- `tests/index.html` dans le navigateur.
+- `tests/index.html` dans le navigateur : 123 tests.
 - `tests/runner.js` peut aussi tourner sous Node avec un petit script.
 - `scripts/check-conformite.sh` vérifie l'absence de WebRTC direct, de `fetch`/XHR, d'import dynamique, de CDN et de scripts inline.
 
@@ -79,8 +88,10 @@ En cours, on a vu AJAX avec `XMLHttpRequest`, mais le sujet interdit les appels 
 
 Prévoir un partage de connexion : si le réseau bloque le serveur de signalisation PeerJS, la connexion échoue.
 
-## Limites connues
+## Limites connues (état au 22 déc. 2026)
 
-- Le tournoi à 4/8/16 et l'arcade entre deux pairs n'ont pas encore été testés avec plusieurs navigateurs réels.
-- La reprise après déconnexion et le mode spectateur restent à vérifier en conditions réelles.
-- L'import d'un fichier exporté n'a été testé qu'avec des parties générées par l'application.
+- **Tournoi** : la création, les inscriptions, le tirage de l'arbre et l'affectation des matchs fonctionnent entre navigateurs. Le lancement automatique des parties et la remontée des résultats au bracket restent à brancher.
+- **Arcade en ligne** : le défi entre deux pairs n'est pas encore relié à l'interface ; le repli contre l'adversaire simulé et la carte fonctionnent.
+- **Pause / reprise / forfait sur déconnexion** : les méthodes existent dans le contrôleur de partie, mais ne sont pas encore accessibles depuis l'interface ; l'abandon et le chrono automatique fonctionnent.
+- **Réglages** : le thème est appliqué et conservé ; le style des bâtonnets et les sons sont enregistrés mais pas encore exploités par les vues.
+- **Validation réelle** : salon à 2 joueurs + spectateur en direct, partie complète, écran de fin, rejeu JSON, tableau de bord, arcade contre le bot et absence de débordement horizontal sur les pages principales (390/768/1280) ont été vérifiés dans Chrome headless avec plusieurs profils. La recette complète sur 3 navigateurs, 2 appareils et 2 réseaux reste à faire, ainsi que les essais tournoi et pause/reprise de bout en bout.

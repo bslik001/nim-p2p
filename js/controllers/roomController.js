@@ -272,6 +272,17 @@ export function createRoomController(options) {
         return;
 
       case 'EVENT':
+        if (isHost()) {
+          var peerIds = Object.keys(peers);
+          for (var k = 0; k < peerIds.length; k++) {
+            if (peers[peerIds[k]].role === 'SPECTATOR' && peerIds[k] !== from) {
+              send('EVENT', p, peerIds[k]);
+            }
+          }
+        }
+        emit('room:message', { from: from, message: msg });
+        return;
+
       case 'EVENT_ACK':
       case 'EVENT_REJECT':
       case 'RELAY_EVENT':
