@@ -1,5 +1,6 @@
-import { t } from '../../app/i18n.js';
+import { t, reasonText, getLang } from '../../app/i18n.js';
 import { applyPreferences } from '../../app/preferences.js';
+import { refresh as refreshRoute } from '../../app/router.js';
 import { escapeHtml } from '../../utils/dom.js';
 import { getProfile, saveProfile, getSettings, saveSettings, KEYS, remove } from '../../storage/local.js';
 import { exportBackup, importBackup, validateBackup } from '../../storage/profileRepo.js';
@@ -22,11 +23,11 @@ export function renderSettings(container) {
         '<p class="kicker">' + escapeHtml(t('settings.general')) + '</p>' +
         '<div class="grid-2 mt-4">' +
           '<div class="field">' +
-            '<label class="field__label" for="set-pseudo">' + escapeHtml(t('settings.pseudo')) + ' (20 caractères maximum)</label>' +
+            '<label class="field__label" for="set-pseudo">' + escapeHtml(t('settings.pseudo')) + escapeHtml(t('common.maxChars')) + '</label>' +
             '<input class="input" id="set-pseudo" maxlength="20" value="' + escapeHtml(profile.pseudo) + '">' +
           '</div>' +
           '<div class="field">' +
-            '<label class="field__label" for="set-avatar">Avatar</label>' +
+            '<label class="field__label" for="set-avatar">' + escapeHtml(t('settings.avatar')) + '</label>' +
             '<select class="input" id="set-avatar">' +
               AVATARS.map(function (a) {
                 return '<option value="' + a + '"' + (a === avatarValue ? ' selected' : '') + '>' + a + '</option>';
@@ -34,42 +35,42 @@ export function renderSettings(container) {
             '</select>' +
           '</div>' +
         '</div>' +
-        '<p class="muted small mt-3">Mon identité réseau : <span class="mono">' + escapeHtml(profile.peerId || '—') + '</span></p>' +
-        '<p class="muted small mt-2">Ton adresse IP est visible de tes adversaires pendant une partie (connexion directe).</p>' +
+        '<p class="muted small mt-3">' + escapeHtml(t('settings.peerIdLabel')) + ' <span class="mono">' + escapeHtml(profile.peerId || '—') + '</span></p>' +
+        '<p class="muted small mt-2">' + escapeHtml(t('settings.ipNote')) + '</p>' +
       '</section>' +
 
       '<section class="card mt-4">' +
-        '<p class="kicker">Affichage</p>' +
+        '<p class="kicker">' + escapeHtml(t('settings.display')) + '</p>' +
         '<div class="grid-2 mt-4">' +
           '<div class="field"><label class="field__label" for="set-theme">' + escapeHtml(t('settings.theme')) + '</label>' +
             '<select class="input" id="set-theme">' +
               '<option value="dark"' + (settings.theme === 'dark' ? ' selected' : '') + '>' + escapeHtml(t('settings.theme.dark')) + '</option>' +
               '<option value="light"' + (settings.theme === 'light' ? ' selected' : '') + '>' + escapeHtml(t('settings.theme.light')) + '</option>' +
             '</select></div>' +
-          '<div class="field"><label class="field__label" for="set-lang">Langue</label>' +
+          '<div class="field"><label class="field__label" for="set-lang">' + escapeHtml(t('settings.language')) + '</label>' +
             '<select class="input" id="set-lang">' +
-              '<option value="fr"' + (settings.lang === 'fr' ? ' selected' : '') + '>Français</option>' +
-              '<option value="en"' + (settings.lang === 'en' ? ' selected' : '') + '>English</option>' +
+              '<option value="fr"' + (settings.lang === 'fr' ? ' selected' : '') + '>' + escapeHtml(t('settings.lang.fr')) + '</option>' +
+              '<option value="en"' + (settings.lang === 'en' ? ' selected' : '') + '>' + escapeHtml(t('settings.lang.en')) + '</option>' +
             '</select></div>' +
-          '<div class="field"><label class="field__label" for="set-stick">Style des bâtonnets</label>' +
+          '<div class="field"><label class="field__label" for="set-stick">' + escapeHtml(t('settings.stickStyle')) + '</label>' +
             '<select class="input" id="set-stick">' +
-              '<option value="classic"' + (settings.stickStyle === 'classic' ? ' selected' : '') + '>Bois</option>' +
-              '<option value="match"' + (settings.stickStyle === 'match' ? ' selected' : '') + '>Allumette</option>' +
-              '<option value="contrast"' + (settings.stickStyle === 'contrast' ? ' selected' : '') + '>Contraste élevé</option>' +
+              '<option value="classic"' + (settings.stickStyle === 'classic' ? ' selected' : '') + '>' + escapeHtml(t('settings.stick.wood')) + '</option>' +
+              '<option value="match"' + (settings.stickStyle === 'match' ? ' selected' : '') + '>' + escapeHtml(t('settings.stick.match')) + '</option>' +
+              '<option value="contrast"' + (settings.stickStyle === 'contrast' ? ' selected' : '') + '>' + escapeHtml(t('settings.stick.contrast')) + '</option>' +
             '</select></div>' +
         '</div>' +
         '<div class="row mt-4">' +
-          checkbox('set-sound', 'Sons', settings.sound) +
-          checkbox('set-motion', 'Réduire les animations', settings.reducedMotion) +
+          checkbox('set-sound', t('settings.sound'), settings.sound) +
+          checkbox('set-motion', t('settings.reducedMotion'), settings.reducedMotion) +
         '</div>' +
       '</section>' +
 
       '<section class="card mt-4">' +
-        '<p class="kicker">Valeurs par défaut en tant qu\'hôte</p>' +
+        '<p class="kicker">' + escapeHtml(t('settings.hostDefaults')) + '</p>' +
         '<div class="grid-2 mt-4">' +
-          '<div class="field"><label class="field__label" for="set-move">Durée d\'un coup (s)</label>' +
+          '<div class="field"><label class="field__label" for="set-move">' + escapeHtml(t('settings.moveSec')) + '</label>' +
             '<input class="input" id="set-move" type="number" min="5" max="120" value="' + Math.round(settings.moveMs / 1000) + '"></div>' +
-          '<div class="field"><label class="field__label" for="set-grace">Délai de reconnexion (s)</label>' +
+          '<div class="field"><label class="field__label" for="set-grace">' + escapeHtml(t('settings.graceSec')) + '</label>' +
             '<input class="input" id="set-grace" type="number" min="5" max="120" value="' + Math.round(settings.graceMs / 1000) + '"></div>' +
         '</div>' +
       '</section>' +
@@ -80,13 +81,13 @@ export function renderSettings(container) {
           '<button class="btn btn--secondary" id="btn-export" type="button">' + escapeHtml(t('settings.export')) + '</button>' +
           '<label class="btn btn--secondary" for="btn-import">' + escapeHtml(t('settings.import')) + '</label>' +
           '<input type="file" id="btn-import" accept=".json,application/json" hidden>' +
-          '<button class="btn btn--danger" id="btn-reset" type="button">Réinitialiser</button>' +
+          '<button class="btn btn--danger" id="btn-reset" type="button">' + escapeHtml(t('settings.reset')) + '</button>' +
         '</div>' +
         '<p class="field__error" id="settings-feedback" aria-live="polite"></p>' +
       '</section>' +
 
       '<div class="game-actions mt-6">' +
-        '<button class="btn btn--primary" id="btn-save" type="button">Enregistrer</button>' +
+        '<button class="btn btn--primary" id="btn-save" type="button">' + escapeHtml(t('settings.save')) + '</button>' +
       '</div>' +
       '<p class="field__error" id="settings-error" aria-live="polite"></p>' +
     '</div>';
@@ -114,7 +115,7 @@ export function renderSettings(container) {
   function saveAll(showToast) {
     var pseudo = container.querySelector('#set-pseudo').value.trim().slice(0, 20);
     if (!pseudo) {
-      errorEl.textContent = 'Entre un pseudo.';
+      errorEl.textContent = t('err.pseudoRequired');
       return false;
     }
     var avatar = container.querySelector('#set-avatar').value || 'A';
@@ -128,15 +129,21 @@ export function renderSettings(container) {
       dataVersion: fresh.dataVersion
     });
     var next = currentSettings();
+    var langChanged = next.lang !== getLang();
     saveSettings(next);
     applyPreferences(next);
     var headerPeer = document.getElementById('header-peer-id');
     if (headerPeer) headerPeer.textContent = fresh.peerId;
     var headerAvatar = document.getElementById('header-avatar');
     if (headerAvatar) headerAvatar.textContent = avatar.slice(0, 1).toUpperCase();
+    if (langChanged) {
+      if (showToast) toast(t('settings.savedToast'), 'ok');
+      refreshRoute();
+      return true;
+    }
     errorEl.textContent = '';
-    feedback.textContent = 'Enregistré.';
-    if (showToast) toast('Paramètres enregistrés', 'ok');
+    feedback.textContent = t('settings.saved');
+    if (showToast) toast(t('settings.savedToast'), 'ok');
     return true;
   }
 
@@ -153,8 +160,8 @@ export function renderSettings(container) {
 
   container.querySelector('#btn-export').addEventListener('click', function () {
     exportBackup().then(function (data) {
-      download('nim-sauvegarde.json', JSON.stringify(data, null, 2));
-      feedback.textContent = 'Sauvegarde téléchargée.';
+      download(t('settings.backupFilename'), JSON.stringify(data, null, 2));
+      feedback.textContent = t('settings.backupDownloaded');
     }).catch(function (err) {
       feedback.textContent = String(err);
     });
@@ -168,32 +175,32 @@ export function renderSettings(container) {
       try {
         parsed = JSON.parse(text);
       } catch (err) {
-        feedback.textContent = 'Fichier illisible.';
+        feedback.textContent = t('settings.unreadable');
         return;
       }
       var check = validateBackup(parsed);
       if (!check.ok) {
-        feedback.textContent = 'Sauvegarde invalide : ' + check.reason;
+        feedback.textContent = t('settings.invalidBackup', { reason: reasonText(check.reason) });
         return;
       }
       return importBackup(parsed).then(function (res) {
-        feedback.textContent = 'Restauré : ' + res.scores + ' variation(s), ' + res.peers + ' paire(s).';
+        feedback.textContent = t('settings.restored', { scores: res.scores, peers: res.peers });
         var p = getProfile();
         container.querySelector('#set-pseudo').value = p.pseudo;
         var av = AVATARS.indexOf(String(p.avatar || '').slice(0, 1)) !== -1 ? String(p.avatar).slice(0, 1) : 'A';
         container.querySelector('#set-avatar').value = av;
-        toast('Sauvegarde importée', 'ok');
+        toast(t('settings.imported'), 'ok');
       });
     }).catch(function () {
-      feedback.textContent = 'Lecture impossible.';
+      feedback.textContent = t('settings.readFailed');
     });
   });
 
   container.querySelector('#btn-reset').addEventListener('click', function () {
     confirmDialog({
-      title: 'Réinitialiser les données locales ?',
-      message: 'Le profil, le score, l\'historique, l\'annuaire et les réglages seront effacés.',
-      confirmLabel: 'Réinitialiser',
+      title: t('settings.resetTitle'),
+      message: t('settings.resetMessage'),
+      confirmLabel: t('settings.reset'),
       cancelLabel: t('common.cancel'),
       danger: true
     }).then(function (ok) {
@@ -203,8 +210,8 @@ export function renderSettings(container) {
       remove(KEYS.arcade);
       remove(KEYS.session);
       remove(KEYS.tournament);
-      feedback.textContent = 'Données locales effacées. Recharge la page.';
-      toast('Données locales effacées', 'warn');
+      feedback.textContent = t('settings.resetDone');
+      toast(t('settings.resetToast'), 'warn');
     });
   });
 }

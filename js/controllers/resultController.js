@@ -1,3 +1,4 @@
+import { t } from '../app/i18n.js';
 import { buildGameExport } from '../domain/replayFormat.js';
 import { saveGame } from '../storage/gameRepo.js';
 import { record } from '../storage/scoreRepo.js';
@@ -30,8 +31,8 @@ export function saveResult(input) {
       };
     }),
     joueurs: [
-      { role: 'HOST', peerId: i.hostId || '', pseudo: i.hostPseudo || 'Hôte' },
-      { role: 'GUEST', peerId: i.guestId || '', pseudo: i.guestPseudo || 'Invité' }
+      { role: 'HOST', peerId: i.hostId || '', pseudo: i.hostPseudo || t('room.host') },
+      { role: 'GUEST', peerId: i.guestId || '', pseudo: i.guestPseudo || t('end.guestFallback') }
     ],
     resultat: {
       vainqueur: i.winner || null,

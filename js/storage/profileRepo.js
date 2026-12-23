@@ -1,3 +1,4 @@
+import { t } from '../app/i18n.js';
 import { CONFIG } from '../app/config.js';
 var DATA_VERSION = CONFIG.DATA_VERSION;
 import { getProfile, saveProfile, getSettings, saveSettings } from './local.js';
@@ -54,7 +55,7 @@ export function importBackup(data) {
       if (!d || !d.peerId) continue;
       jobs.push(add('directory', {
         peerId: String(d.peerId).slice(0, 32),
-        pseudo: String(d.pseudo || 'Joueur').slice(0, 20),
+        pseudo: String(d.pseudo || t('common.player')).slice(0, 20),
         score: Number.isFinite(d.score) ? d.score : 1200,
         lastSeen: Number(d.lastSeen) || Date.now()
       }));

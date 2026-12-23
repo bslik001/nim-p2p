@@ -1,4 +1,5 @@
 // Export/import JSON et CSV et rejeu des parties.
+import { t } from '../app/i18n.js';
 import { CONFIG } from '../app/config.js';
 import { MODE, ROLE } from './board.js';
 import { createInitialState, applyMove, applyJoker, EVENT_KIND } from './rules.js';
@@ -229,11 +230,11 @@ export function parseCsv(text) {
     },
     joueurs: [
       {
-        role: 'HOST', pseudo: meta.joueurHote || 'Hôte',
+        role: 'HOST', pseudo: meta.joueurHote || t('room.host'),
         peerId: meta.joueurHotePeerId || '', avatar: meta.joueurHoteAvatar || ''
       },
       {
-        role: 'GUEST', pseudo: meta.joueurInvite || 'Invité',
+        role: 'GUEST', pseudo: meta.joueurInvite || t('end.guestFallback'),
         peerId: meta.joueurInvitePeerId || '', avatar: meta.joueurInviteAvatar || ''
       }
     ],

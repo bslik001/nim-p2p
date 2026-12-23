@@ -1,3 +1,4 @@
+import { t } from '../app/i18n.js';
 import { CONFIG, clampMoveMs, clampReconnectMs } from '../app/config.js';
 import { emit } from '../app/eventBus.js';
 import { envelope, validateEnvelope, parseMessage } from '../network/protocol.js';
@@ -126,7 +127,7 @@ export function createRoomController(options) {
   function refreshParticipants() {
     var list = [{
       id: code, role: 'HOST', peerId: profile.peerId || code,
-      pseudo: profile.pseudo || 'Hôte', score: profile.score || CONFIG.SCORE_START
+      pseudo: profile.pseudo || t('room.host'), score: profile.score || CONFIG.SCORE_START
     }];
     var ids = Object.keys(peers);
     for (var i = 0; i < ids.length; i++) {
@@ -463,7 +464,7 @@ export function createRoomController(options) {
     join: function (intent) {
       send('HELLO', {
         peerId: profile.peerId || '',
-        pseudo: String(profile.pseudo || 'Joueur').slice(0, 20),
+        pseudo: String(profile.pseudo || t('common.player')).slice(0, 20),
         avatar: profile.avatar || 'A',
         score: profile.score || CONFIG.SCORE_START,
         version: CONFIG.PROTOCOL_V,

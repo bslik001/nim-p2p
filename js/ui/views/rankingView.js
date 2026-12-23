@@ -7,10 +7,9 @@ export function renderRanking(container) {
   container.innerHTML =
     '<div class="ranking">' +
       '<h1 class="page-title">' + escapeHtml(t('ranking.title')) + '</h1>' +
-      '<p class="page-sub mt-3">Classement des joueurs connus sur cet appareil.</p>' +
+      '<p class="page-sub mt-3">' + escapeHtml(t('ranking.subtitle')) + '</p>' +
       '<div class="mt-6" id="ranking-list"></div>' +
-      '<p class="muted small mt-4">Les scores sont déclarés par chaque joueur et ne sont pas vérifiés. ' +
-        'Le classement ne contient que les joueurs rencontrés sur cet appareil.</p>' +
+      '<p class="muted small mt-4">' + escapeHtml(t('ranking.note')) + '</p>' +
     '</div>';
 
   var listEl = container.querySelector('#ranking-list');
@@ -20,7 +19,7 @@ export function renderRanking(container) {
     var entries = rows.slice();
     entries.push({
       peerId: profile.peerId || 'me',
-      pseudo: profile.pseudo + ' (toi)',
+      pseudo: t('ranking.self', { pseudo: profile.pseudo }),
       score: profile.score,
       lastSeen: Date.now(),
       self: true
@@ -28,12 +27,14 @@ export function renderRanking(container) {
     entries.sort(function (a, b) { return b.score - a.score; });
 
     if (!entries.length) {
-      listEl.innerHTML = '<section class="card"><p class="muted">' + escapeHtml(t('lobby.empty')) + '</p></section>';
+      listEl.innerHTML = '<section class="card"><p class="muted">' + escapeHtml(t('ranking.empty')) + '</p></section>';
       return;
     }
 
     listEl.innerHTML = '<section class="card table-card"><div class="table-scroll"><table class="table">' +
-      '<thead><tr><th>Rang</th><th>Joueur</th><th>Score</th><th>Dernière activité</th><th></th></tr></thead><tbody>' +
+      '<thead><tr><th>' + escapeHtml(t('ranking.rank')) + '</th><th>' + escapeHtml(t('ranking.player')) +
+      '</th><th>' + escapeHtml(t('ranking.score')) + '</th><th>' + escapeHtml(t('ranking.lastSeen')) +
+      '</th><th></th></tr></thead><tbody>' +
       entries.map(function (e, i) {
         var when = formatWhen(e.lastSeen);
         return '<tr' + (e.self ? ' class="is-self"' : '') + '>' +
@@ -44,20 +45,20 @@ export function renderRanking(container) {
           '<td class="muted small">' + escapeHtml(when) + '</td>' +
           '<td>' + (e.self || !(e.score > profile.score)
             ? ''
-            : '<a class="link-btn" href="#/arcade">Défier en Arcade</a>') + '</td>' +
+            : '<a class="link-btn" href="#/arcade">' + escapeHtml(t('ranking.challenge')) + '</a>') + '</td>' +
           '</tr>';
       }).join('') +
       '</tbody></table></div></section>';
   }).catch(function () {
-    listEl.innerHTML = '<section class="card"><p class="muted">Classement indisponible.</p></section>';
+    listEl.innerHTML = '<section class="card"><p class="muted">' + escapeHtml(t('ranking.unavailable')) + '</p></section>';
   });
 }
 
 function formatWhen(ts) {
   if (!Number.isFinite(ts)) return '—';
   var diff = Date.now() - ts;
-  if (diff < 60000) return "à l'instant";
-  if (diff < 3600000) return 'il y a ' + Math.round(diff / 60000) + ' min';
-  if (diff < 86400000) return 'il y a ' + Math.round(diff / 3600000) + ' h';
-  return 'il y a ' + Math.round(diff / 86400000) + ' j';
+  if (diff < 60000) return t('time.now');
+  if (diff < 3600000) return t('time.minAgo', { n: Math.round(diff / 60000) });
+  if (diff < 86400000) return t('time.hoursAgo', { n: Math.round(diff / 3600000) });
+  return t('time.daysAgo', { n: Math.round(diff / 86400000) });
 }

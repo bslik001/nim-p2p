@@ -24,11 +24,11 @@ export function renderLobby(container) {
         '<div class="grid-2 mt-4">' +
           '<a class="mini-card" href="#/arcade">' +
             '<span class="mini-card__title">' + escapeHtml(t('nav.arcade')) + '</span>' +
-            '<span class="mini-card__desc">Affronte des joueurs mieux classés et avance sur la carte.</span>' +
+            '<span class="mini-card__desc">' + escapeHtml(t('lobby.arcade.desc')) + '</span>' +
           '</a>' +
           '<a class="mini-card" href="#/tournament">' +
-            '<span class="mini-card__title">Tournoi</span>' +
-            '<span class="mini-card__desc">Crée ou rejoins un tournoi de 4, 8 ou 16 joueurs.</span>' +
+            '<span class="mini-card__title">' + escapeHtml(t('lobby.tournament.title')) + '</span>' +
+            '<span class="mini-card__desc">' + escapeHtml(t('lobby.tournament.desc')) + '</span>' +
           '</a>' +
         '</div>' +
       '</section>' +
@@ -38,14 +38,14 @@ export function renderLobby(container) {
           '<span class="avatar avatar--lg" id="lobby-avatar">' + escapeHtml(profile.avatar || 'A') + '</span>' +
           '<div>' +
             '<p class="profile-card__name" id="lobby-pseudo">' + escapeHtml(profile.pseudo) + '</p>' +
-            '<p class="muted" id="lobby-score">Score ' + escapeHtml(profile.score) + ' · 0 partie</p>' +
+            '<p class="muted" id="lobby-score">' + escapeHtml(t('lobby.scoreLine', { score: profile.score })) + '</p>' +
           '</div>' +
         '</div>' +
 
         '<div class="card">' +
-          '<h2 class="card__title">Parties récentes</h2>' +
-          '<p class="muted small mt-3" id="lobby-recent">Aucune partie pour le moment.</p>' +
-          '<a class="link-accent mt-4" href="#/dashboard">Voir le tableau de bord</a>' +
+          '<h2 class="card__title">' + escapeHtml(t('lobby.recent')) + '</h2>' +
+          '<p class="muted small mt-3" id="lobby-recent">' + escapeHtml(t('lobby.empty')) + '</p>' +
+          '<a class="link-accent mt-4" href="#/dashboard">' + escapeHtml(t('lobby.dashboard')) + '</a>' +
         '</div>' +
       '</aside>' +
     '</div>';
@@ -58,7 +58,7 @@ export function renderLobby(container) {
     e.preventDefault();
     var code = input.value.trim();
     if (!code) {
-      error.textContent = 'Entre un code de salon (ex. nim-7K3QPX).';
+      error.textContent = t('lobby.codeError');
       input.focus();
       return;
     }

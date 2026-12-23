@@ -22,6 +22,11 @@ export function getLang() {
   return currentLang;
 }
 
+export function hasKey(key) {
+  var dict = catalogs[currentLang] || catalogs.fr;
+  return dict[key] !== undefined || catalogs.fr[key] !== undefined;
+}
+
 export function t(key, vars) {
   var dict = catalogs[currentLang] || catalogs.fr;
   var text = dict[key];
@@ -42,4 +47,12 @@ export function t(key, vars) {
   }
 
   return text;
+}
+
+export function reasonText(reason) {
+  var code = String(reason == null ? '' : reason);
+  if (!code) return '';
+  if (code === 'PeerJS indisponible') return t('err.reason.PEERJS');
+  if (hasKey('err.reason.' + code)) return t('err.reason.' + code);
+  return code;
 }
