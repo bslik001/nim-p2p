@@ -1,7 +1,9 @@
 // Panneau de diagnostic (Ctrl+Shift+D) et tampon circulaire local.
+import { t } from '../app/i18n.js';
 import { on } from '../app/eventBus.js';
 import { getSession } from '../app/session.js';
 import { download } from '../utils/files.js';
+import { escapeHtml } from '../utils/dom.js';
 
 var RING_MAX = 200;
 var ring = [];
@@ -118,13 +120,13 @@ export function openDiagnostics() {
   panel.id = 'diag-panel';
   panel.className = 'diag-panel';
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', 'Panneau de diagnostic');
+  panel.setAttribute('aria-label', t('diag.aria'));
   panel.innerHTML =
     '<div class="diag-panel__head">' +
-      '<b>Diagnostic</b>' +
+      '<b>' + escapeHtml(t('diag.title')) + '</b>' +
       '<span>' +
-        '<button class="btn btn--small btn--secondary" id="diag-export" type="button">Exporter</button> ' +
-        '<button class="btn btn--small btn--secondary" id="diag-close" type="button">Fermer</button>' +
+        '<button class="btn btn--small btn--secondary" id="diag-export" type="button">' + escapeHtml(t('diag.export')) + '</button> ' +
+        '<button class="btn btn--small btn--secondary" id="diag-close" type="button">' + escapeHtml(t('common.close')) + '</button>' +
       '</span>' +
     '</div>' +
     '<pre id="diag-body"></pre>' +
