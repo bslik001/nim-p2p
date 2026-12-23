@@ -7,12 +7,12 @@ Les deux navigateurs se connectent directement avec PeerJS. Le stockage (profil,
 
 | Rôle | Membre | GitHub |
 |---|---|---|
-| M1 — Coordinateur (socle, intégration, tests) | Basile | @TODO-M1 |
-| M2 — Moteur & équité | | @TODO-M2 |
-| M3 — Réseau & temps réel | | @TODO-M3 |
-| M4 — UI/UX cœur | | @TODO-M4 |
-| M5 — Parcours & compétition | | @TODO-M5 |
-| M6 — Données & analyse | | @TODO-M6 |
+| M1 — Coordinateur (socle, intégration, tests) | Basile | [@bslik001](https://github.com/bslik001) |
+| M2 — Moteur & équité | Ramses | @TODO-M2 |
+| M3 — Réseau & temps réel | Kenne | @TODO-M3 |
+| M4 — UI/UX cœur | Tietcheu | @TODO-M4 |
+| M5 — Parcours & compétition | Anthony | [@Tidalslayer](https://github.com/Tidalslayer) |
+| M6 — Données & analyse | Derick | [@tchouatadg](https://github.com/tchouatadg) |
 
 ## Lancer le projet
 
