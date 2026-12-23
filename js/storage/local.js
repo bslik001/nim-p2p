@@ -1,3 +1,4 @@
+import { t } from '../app/i18n.js';
 import { CONFIG } from '../app/config.js';
 
 export var KEYS = {
@@ -40,7 +41,7 @@ export function remove(key) {
 export function defaultProfile() {
   return {
     peerId: '',
-    pseudo: 'Joueur',
+    pseudo: t('common.player'),
     avatar: 'A',
     score: CONFIG.SCORE_START,
     createdAt: Date.now(),
@@ -60,13 +61,18 @@ export function defaultSettings() {
   };
 }
 
+function localizePseudo(pseudo) {
+  if (pseudo === 'Joueur' || pseudo === 'Player') return t('common.player');
+  return pseudo;
+}
+
 export function getProfile() {
   var p = read(KEYS.profile, defaultProfile());
   if (typeof p !== 'object' || Array.isArray(p)) return defaultProfile();
   var d = defaultProfile();
   return {
     peerId: typeof p.peerId === 'string' ? p.peerId : d.peerId,
-    pseudo: typeof p.pseudo === 'string' && p.pseudo ? p.pseudo.slice(0, 20) : d.pseudo,
+    pseudo: typeof p.pseudo === 'string' && p.pseudo ? localizePseudo(p.pseudo.slice(0, 20)) : d.pseudo,
     avatar: typeof p.avatar === 'string' && p.avatar ? p.avatar.slice(0, 2) : d.avatar,
     score: Number.isFinite(p.score) ? p.score : d.score,
     createdAt: Number.isFinite(p.createdAt) ? p.createdAt : d.createdAt,

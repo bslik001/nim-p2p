@@ -1,5 +1,5 @@
 // Tous les textes importes passent par textContent.
-import { t } from '../../app/i18n.js';
+import { t, reasonText } from '../../app/i18n.js';
 import { escapeHtml } from '../../utils/dom.js';
 import { createReplayController } from '../../controllers/replayController.js';
 
@@ -20,7 +20,7 @@ function drawBoard(host, lines, before, after) {
   host.innerHTML = '';
   for (var i = 0; i < lines.length; i++) {
     var row = el('div', 'board__row');
-    row.appendChild(el('span', 'board__label', 'L' + (i + 1)));
+    row.appendChild(el('span', 'board__label', t('game.lineShort') + (i + 1)));
     var sticks = el('div', 'board__sticks');
     for (var j = 0; j < lines[i]; j++) {
       var removed = after && j >= after[i];
@@ -52,8 +52,8 @@ export function renderReplay(container) {
       '<section class="card replay-review mt-4" id="replay-review" hidden>' +
         '<div class="replay-meta mono small" id="replay-meta"></div>' +
         '<div class="replay-boards mt-4">' +
-          '<div><p class="kicker">Avant</p><div class="board" id="replay-before"></div></div>' +
-          '<div><p class="kicker">Après</p><div class="board" id="replay-after"></div></div>' +
+          '<div><p class="kicker">' + escapeHtml(t('replay.before')) + '</p><div class="board" id="replay-before"></div></div>' +
+          '<div><p class="kicker">' + escapeHtml(t('replay.after')) + '</p><div class="board" id="replay-after"></div></div>' +
         '</div>' +
         '<div class="replay-nav mt-4">' +
           '<button class="btn btn--secondary" id="replay-first" type="button">' + escapeHtml(t('replay.first')) + '</button>' +
@@ -78,7 +78,7 @@ export function renderReplay(container) {
   function draw() {
     var s = ctrl.state();
     if (s.error) {
-      statusEl.textContent = 'Import impossible : ' + s.error;
+      statusEl.textContent = t('replay.importFailed', { reason: reasonText(s.error) });
       statusEl.className = 'banner banner--warn';
       reviewEl.hidden = true;
       return;
@@ -99,25 +99,27 @@ export function renderReplay(container) {
 
     var slide = ctrl.current();
     metaEl.innerHTML = '';
-    metaEl.appendChild(el('span', '', 'Partie ' + s.game.gameId));
+    metaEl.appendChild(el('span', '', t('replay.metaGame', { id: s.game.gameId })));
     metaEl.appendChild(document.createTextNode(' · '));
-    metaEl.appendChild(el('span', '', 'Graine ' + s.game.seed));
+    metaEl.appendChild(el('span', '', t('replay.metaSeed', { seed: s.game.seed })));
     if (s.game.config) {
       metaEl.appendChild(document.createTextNode(' · '));
-      metaEl.appendChild(el('span', '', 'Coup ' + Math.round((s.game.config.moveMs || 0) / 1000) +
-        ' s / reconnexion ' + Math.round((s.game.config.graceMs || 0) / 1000) + ' s'));
+      metaEl.appendChild(el('span', '', t('replay.metaTiming', {
+        move: Math.round((s.game.config.moveMs || 0) / 1000),
+        grace: Math.round((s.game.config.graceMs || 0) / 1000)
+      })));
     }
     if (s.game.arcade) {
       metaEl.appendChild(document.createTextNode(' · '));
-      metaEl.appendChild(el('span', 'badge', 'Arcade'));
+      metaEl.appendChild(el('span', 'badge', t('nav.arcade')));
     }
     if (s.game.tournoi) {
       metaEl.appendChild(document.createTextNode(' · '));
-      metaEl.appendChild(el('span', 'badge', 'Tournoi ' + (s.game.tournoi.matchId || '')));
+      metaEl.appendChild(el('span', 'badge', t('replay.metaTournament', { id: s.game.tournoi.matchId || '' })));
     }
     if (slide) {
       var evt = slide.event;
-      var label = evt.kind === 'JOKER' ? 'Joker' : 'L' + (evt.ligne + 1) + ' −' + evt.qte;
+      var label = evt.kind === 'JOKER' ? 'Joker' : t('game.lineShort') + (evt.ligne + 1) + ' −' + evt.qte;
       metaEl.appendChild(document.createTextNode(' · '));
       metaEl.appendChild(el('span', '', evt.joueur + ' : ' + label + ' (' + (evt.tempsMs / 1000).toFixed(1) + ' s)'));
       drawBoard(beforeEl, slide.before, null, slide.after);
@@ -167,7 +169,7 @@ export function renderReplay(container) {
   if (pendingGame) {
     var game = pendingGame;
     pendingGame = null;
-    filenameEl.textContent = (game.gameId || 'partie') + '.json';
+    filenameEl.textContent = (game.gameId || t('replay.defaultName')) + '.json';
     ctrl.loadText(JSON.stringify(game), filenameEl.textContent);
   }
 

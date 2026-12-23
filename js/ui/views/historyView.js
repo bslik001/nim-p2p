@@ -9,11 +9,11 @@ import { setReplayGame } from './replayView.js';
 
 var PAGE_SIZE = 6;
 var FILTERS = [
-  { id: 'all', label: 'Toutes', test: function () { return true; } },
-  { id: 'win', label: 'Victoires', test: function (g, role) { return g.resultat.vainqueur === role; } },
-  { id: 'lose', label: 'Défaites', test: function (g, role) { return g.resultat.vainqueur !== role; } },
-  { id: 'arcade', label: 'Arcade', test: function (g) { return !!g.arcade; } },
-  { id: 'tournament', label: 'Tournoi', test: function (g) { return !!g.tournoi; } }
+  { id: 'all', labelKey: 'history.filter.all', test: function () { return true; } },
+  { id: 'win', labelKey: 'history.filter.win', test: function (g, role) { return g.resultat.vainqueur === role; } },
+  { id: 'lose', labelKey: 'history.filter.lose', test: function (g, role) { return g.resultat.vainqueur !== role; } },
+  { id: 'arcade', labelKey: 'history.filter.arcade', test: function (g) { return !!g.arcade; } },
+  { id: 'tournament', labelKey: 'history.filter.tournament', test: function (g) { return !!g.tournoi; } }
 ];
 
 export function renderHistory(container) {
@@ -21,7 +21,7 @@ export function renderHistory(container) {
     '<div class="history">' +
       '<h1 class="page-title">' + escapeHtml(t('history.title')) + '</h1>' +
       '<div class="filter-row mt-4" id="history-filters"></div>' +
-      '<p class="muted small mt-3">Les parties invalidées n\'entrent pas dans les statistiques.</p>' +
+      '<p class="muted small mt-3">' + escapeHtml(t('history.note')) + '</p>' +
       '<div class="mt-4" id="history-list"></div>' +
       '<div class="pagination mt-4" id="history-pagination"></div>' +
     '</div>';
@@ -35,7 +35,7 @@ export function renderHistory(container) {
   var deltas = {};
 
   filterEl.innerHTML = FILTERS.map(function (f) {
-    return '<button class="btn btn--secondary' + (f.id === filter ? ' is-active' : '') + '" data-filter="' + f.id + '" type="button">' + f.label + '</button>';
+    return '<button class="btn btn--secondary' + (f.id === filter ? ' is-active' : '') + '" data-filter="' + f.id + '" type="button">' + escapeHtml(t(f.labelKey)) + '</button>';
   }).join('');
 
   filterEl.addEventListener('click', function (e) {
@@ -74,15 +74,18 @@ export function renderHistory(container) {
     var slice = rows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
     listEl.innerHTML = '<section class="card table-card"><div class="table-scroll"><table class="table">' +
-      '<thead><tr><th>Date</th><th>Adversaire</th><th>Mode</th><th>Résultat</th><th>Variation</th><th>Contexte</th><th>Actions</th></tr></thead>' +
+      '<thead><tr><th>' + escapeHtml(t('history.col.date')) + '</th><th>' + escapeHtml(t('history.col.opponent')) +
+      '</th><th>' + escapeHtml(t('history.col.mode')) + '</th><th>' + escapeHtml(t('history.col.result')) +
+      '</th><th>' + escapeHtml(t('history.col.delta')) + '</th><th>' + escapeHtml(t('history.col.context')) +
+      '</th><th>' + escapeHtml(t('history.col.actions')) + '</th></tr></thead>' +
       '<tbody>' +
       slice.map(function (g) {
         var role = roleOf(g);
         var won = g.resultat.vainqueur === role;
         var opponent = (g.joueurs || []).filter(function (p) { return p.role !== role; })[0];
-        var context = g.arcade ? 'Arcade' : (g.tournoi ? 'Tournoi' : 'Salon');
-        var label = g.resultat.type === 'INVALIDEE' ? 'Invalidée'
-          : (g.resultat.type === 'FORFAIT' ? 'Forfait' : (won ? 'Victoire' : 'Défaite'));
+        var context = g.arcade ? t('nav.arcade') : (g.tournoi ? t('lobby.tournament.title') : t('history.contextRoom'));
+        var label = g.resultat.type === 'INVALIDEE' ? t('history.invalidated')
+          : (g.resultat.type === 'FORFAIT' ? t('history.forfeit') : (won ? t('end.win') : t('end.lose')));
         var delta = Number.isFinite(deltas[g.gameId]) ? deltas[g.gameId] : 0;
         var deltaText = delta > 0 ? '+' + delta : String(delta);
         var badgeClass = g.resultat.type === 'INVALIDEE' ? 'badge badge--danger'
@@ -95,19 +98,19 @@ export function renderHistory(container) {
           '<td class="mono small">' + escapeHtml(deltaText) + '</td>' +
           '<td>' + escapeHtml(context) + '</td>' +
           '<td class="table-actions">' +
-            '<button class="link-btn" data-replay="' + escapeHtml(g.gameId) + '" type="button">Revoir</button>' +
+            '<button class="link-btn" data-replay="' + escapeHtml(g.gameId) + '" type="button">' + escapeHtml(t('history.review')) + '</button>' +
             '<button class="link-btn" data-json="' + escapeHtml(g.gameId) + '" type="button">.json</button>' +
             '<button class="link-btn" data-csv="' + escapeHtml(g.gameId) + '" type="button">.csv</button>' +
-            '<button class="link-btn link-btn--danger" data-del="' + escapeHtml(g.gameId) + '" type="button">Suppr.</button>' +
+            '<button class="link-btn link-btn--danger" data-del="' + escapeHtml(g.gameId) + '" type="button">' + escapeHtml(t('history.deleteShort')) + '</button>' +
           '</td>' +
           '</tr>';
       }).join('') +
       '</tbody></table></div></section>' +
-      '<p class="muted small mt-3">' + rows.length + ' partie(s) · page ' + (page + 1) + ' / ' + pages + '</p>';
+      '<p class="muted small mt-3">' + escapeHtml(t('history.pageInfo', { count: rows.length, page: page + 1, pages: pages })) + '</p>';
 
     pageEl.innerHTML =
-      '<button class="btn btn--secondary" id="hist-prev" type="button"' + (page === 0 ? ' disabled' : '') + '>Précédent</button>' +
-      '<button class="btn btn--secondary" id="hist-next" type="button"' + (page >= pages - 1 ? ' disabled' : '') + '>Suivant</button>';
+      '<button class="btn btn--secondary" id="hist-prev" type="button"' + (page === 0 ? ' disabled' : '') + '>' + escapeHtml(t('common.prev')) + '</button>' +
+      '<button class="btn btn--secondary" id="hist-next" type="button"' + (page >= pages - 1 ? ' disabled' : '') + '>' + escapeHtml(t('common.next')) + '</button>';
 
     var prev = pageEl.querySelector('#hist-prev');
     var next = pageEl.querySelector('#hist-next');
@@ -136,15 +139,15 @@ export function renderHistory(container) {
       download(game.gameId + '.csv', toCsv(game), 'text/csv;charset=utf-8');
     } else if (target.hasAttribute('data-del')) {
       confirmDialog({
-        title: 'Supprimer cette partie ?',
-        message: 'La partie ' + game.gameId + ' sera retirée de l\'historique local.',
-        confirmLabel: 'Supprimer',
+        title: t('history.deleteTitle'),
+        message: t('history.deleteMessage', { id: game.gameId }),
+        confirmLabel: t('history.deleteConfirm'),
         cancelLabel: t('common.cancel'),
         danger: true
       }).then(function (ok) {
         if (!ok) return;
         deleteGame(game.gameId).then(function () {
-          toast('Partie supprimée', 'ok');
+          toast(t('history.deleted'), 'ok');
           load();
         });
       });
