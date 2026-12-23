@@ -18,3 +18,6 @@ maquettes ui ux/
 # Outils de développement locaux
 tests/
 scripts/
+
+# Détail local des versions de bibliothèques
+vendor/VERSIONS.md
