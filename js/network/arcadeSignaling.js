@@ -1,3 +1,4 @@
+import { t } from '../app/i18n.js';
 import { CONFIG } from '../app/config.js';
 import { envelope } from './protocol.js';
 
@@ -38,7 +39,7 @@ export function createArcadeSignaling(transport, options) {
       var list = entries.slice(0, 20).map(function (e) {
         return {
           peerId: String(e.peerId || '').slice(0, 32),
-          pseudo: String(e.pseudo || 'Joueur').slice(0, 20),
+          pseudo: String(e.pseudo || t('common.player')).slice(0, 20),
           score: Number.isFinite(e.score) ? e.score : 1200,
           lastSeen: Number(e.lastSeen) || Date.now()
         };
