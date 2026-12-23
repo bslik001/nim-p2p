@@ -1,14 +1,6 @@
 // Applique les préférences locales (thème, langue, rendu) au document.
 import { initI18n, t } from './i18n.js';
 
-var NAV_KEYS = {
-  lobby: 'nav.play',
-  arcade: 'nav.arcade',
-  tournament: 'nav.tournaments',
-  replay: 'nav.replay',
-  dashboard: 'nav.stats'
-};
-
 export function applyPreferences(settings) {
   var s = settings || {};
   var root = document.documentElement;
@@ -22,13 +14,18 @@ export function applyPreferences(settings) {
 
 export function translateShell() {
   if (typeof document === 'undefined') return;
-  var links = document.querySelectorAll('.main-nav__link[data-route]');
-  for (var i = 0; i < links.length; i++) {
-    var route = links[i].getAttribute('data-route');
-    if (NAV_KEYS[route]) links[i].textContent = t(NAV_KEYS[route]);
+  var nodes = document.querySelectorAll('[data-i18n]');
+  for (var n = 0; n < nodes.length; n++) {
+    nodes[n].textContent = t(nodes[n].getAttribute('data-i18n'));
   }
-  var brand = document.querySelector('.brand__link');
-  if (brand) brand.setAttribute('aria-label', t('nav.homeAria'));
-  var addLink = document.querySelector('.btn--primary[href="#/room/new"]');
-  if (addLink) addLink.textContent = t('lobby.create');
+  var ariaNodes = document.querySelectorAll('[data-i18n-aria]');
+  for (var a = 0; a < ariaNodes.length; a++) {
+    ariaNodes[a].setAttribute('aria-label', t(ariaNodes[a].getAttribute('data-i18n-aria')));
+  }
+  var placeholders = document.querySelectorAll('[data-i18n-placeholder]');
+  for (var p = 0; p < placeholders.length; p++) {
+    placeholders[p].setAttribute('placeholder', t(placeholders[p].getAttribute('data-i18n-placeholder')));
+  }
+  var meta = document.querySelector('meta[name="description"]');
+  if (meta) meta.setAttribute('content', t('meta.description'));
 }
