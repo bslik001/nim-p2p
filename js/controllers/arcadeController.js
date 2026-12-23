@@ -1,4 +1,5 @@
 import { CONFIG } from '../app/config.js';
+import { t } from '../app/i18n.js';
 import { KEYS, read, write, getProfile, saveProfile } from '../storage/local.js';
 import { applyScore, forcedModeForScore } from '../domain/scoring.js';
 
@@ -15,7 +16,7 @@ export function buildLadder(profile, pool, max) {
     if (!Number.isFinite(score) || score <= base) score = base + (chosen.length + 1) * CONFIG.SCORE_DELTA;
     chosen.push({
       peerId: String(p.peerId).slice(0, 32),
-      pseudo: String(p.pseudo || 'Adversaire').slice(0, 20),
+      pseudo: String(p.pseudo || t('arcade.opponent')).slice(0, 20),
       score: score
     });
   }
@@ -26,7 +27,7 @@ export function buildLadder(profile, pool, max) {
     nextScore += CONFIG.SCORE_DELTA;
     chosen.push({
       peerId: null,
-      pseudo: 'Adversaire ' + (j + 1),
+      pseudo: t('arcade.opponentNumbered', { n: j + 1 }),
       score: nextScore
     });
   }

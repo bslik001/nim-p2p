@@ -79,7 +79,7 @@ export function renderArcade(container, params, ctx) {
     if (challengerId) {
       upsertDirectory({
         peerId: String(challengerId).slice(0, 32),
-        pseudo: String((payload && payload.pseudo) || 'Joueur').slice(0, 20),
+        pseudo: String((payload && payload.pseudo) || t('common.player')).slice(0, 20),
         score: Number.isFinite(payload && payload.score) ? payload.score : 1200,
         lastSeen: Date.now()
       }).catch(function () {});
@@ -87,7 +87,7 @@ export function renderArcade(container, params, ctx) {
     if (!ctx || typeof ctx.acceptArcadeChallenge !== 'function') return { accept: false };
     var res = ctx.acceptArcadeChallenge(from, payload);
     if (!res || !res.ok) return { accept: false };
-    toast('Défi accepté — salon ' + res.code, 'ok');
+    toast(t('arcade.challengeAcceptedRoom', { code: res.code }), 'ok');
     return { accept: true, code: res.code, entries: directoryEntries() };
   }
 
@@ -175,11 +175,11 @@ export function renderArcade(container, params, ctx) {
     if (!ctrl) return;
     var state = ctrl.state();
     container.querySelector('#arcade-current').textContent = state.current
-      ? state.current.pseudo + ' · score ' + state.current.score
+      ? t('arcade.currentScore', { pseudo: state.current.pseudo, score: state.current.score })
       : '—';
     var note = container.querySelector('#arcade-note');
     note.textContent = t('arcade.botNoScore') +
-      (state.forced && state.forced.mode ? ' Mode forcé : Mboutman, Joker coupé.' : '');
+      (state.forced && state.forced.mode ? t('arcade.forcedNote') : '');
     buildMap();
     var dots = container.querySelectorAll('.arcade-map__node');
     for (var i = 0; i < dots.length; i++) {
@@ -202,7 +202,7 @@ export function renderArcade(container, params, ctx) {
       if (found.bot) {
         status.textContent = t('arcade.bot');
       } else {
-        status.textContent = 'Défi accepté — ' + found.code;
+        status.textContent = t('arcade.challengeAccepted', { code: found.code });
       }
       container.querySelector('#arcade-play').disabled = false;
     }).catch(function (err) {
