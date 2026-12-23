@@ -1,4 +1,5 @@
 // Session en cours : salon, partie, tournoi, bot.
+import { t } from './i18n.js';
 import { CONFIG } from './config.js';
 import { emit, on } from './eventBus.js';
 import { randomCode, randomHex, isRoomCode, openRoomPeer, openGuestPeer, openIdentityPeer } from '../network/peerClient.js';
@@ -57,7 +58,7 @@ function rememberParticipants(list) {
   for (var i = 0; i < list.length; i++) {
     var p = list[i];
     if (!p || typeof p.peerId !== 'string' || !p.peerId) continue;
-    var pseudo = String(p.pseudo || 'Joueur').slice(0, 20);
+    var pseudo = String(p.pseudo || t('common.player')).slice(0, 20);
     var score = Number.isFinite(p.score) ? p.score : CONFIG.SCORE_START;
     var sig = p.peerId + '|' + pseudo + '|' + score;
     var prev = rememberedPeers[p.peerId];
@@ -600,7 +601,7 @@ export function openArcadeIdentity(profile) {
   arcadeIdentity = tr;
   upsertDirectory({
     peerId: p.peerId,
-    pseudo: p.pseudo || 'Joueur',
+    pseudo: p.pseudo || t('common.player'),
     score: Number.isFinite(p.score) ? p.score : CONFIG.SCORE_START,
     lastSeen: Date.now()
   }).catch(function () {});

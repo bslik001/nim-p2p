@@ -16,25 +16,25 @@
     <link rel="stylesheet" href="css/themes.css">
   </head>
   <body>
-    <a class="skip-link" href="#app-main">Aller au contenu</a>
+    <a class="skip-link" href="#app-main" data-i18n="a11y.skip">Aller au contenu</a>
 
     <div id="app" class="app">
       <header class="app-header" id="app-header">
-        <a class="brand__link" href="#/" data-route="lobby" aria-label="Nim, accueil">
+        <a class="brand__link" href="#/" data-route="lobby" aria-label="Nim, accueil" data-i18n-aria="nav.homeAria">
           <span class="brand__mark">NIM</span>
         </a>
 
-        <nav class="main-nav" aria-label="Navigation principale">
-          <a class="main-nav__link" href="#/" data-route="lobby">Jouer</a>
-          <a class="main-nav__link" href="#/arcade" data-route="arcade">Arcade</a>
-          <a class="main-nav__link" href="#/tournament" data-route="tournament">Tournois</a>
-          <a class="main-nav__link" href="#/replay" data-route="replay">Replay</a>
-          <a class="main-nav__link" href="#/dashboard" data-route="dashboard">Statistiques</a>
+        <nav class="main-nav" aria-label="Navigation principale" data-i18n-aria="nav.mainAria">
+          <a class="main-nav__link" href="#/" data-route="lobby" data-i18n="nav.play">Jouer</a>
+          <a class="main-nav__link" href="#/arcade" data-route="arcade" data-i18n="nav.arcade">Arcade</a>
+          <a class="main-nav__link" href="#/tournament" data-route="tournament" data-i18n="nav.tournaments">Tournois</a>
+          <a class="main-nav__link" href="#/replay" data-route="replay" data-i18n="nav.replay">Replay</a>
+          <a class="main-nav__link" href="#/dashboard" data-route="dashboard" data-i18n="nav.stats">Statistiques</a>
         </nav>
 
         <div class="header-actions">
           <span class="header-peer mono" id="header-peer-id">u---------</span>
-          <a class="avatar-btn" id="btn-open-profile" href="#/settings" aria-label="Profil et paramètres">
+          <a class="avatar-btn" id="btn-open-profile" href="#/settings" aria-label="Profil et paramètres" data-i18n-aria="nav.profileAria">
             <span class="avatar" id="header-avatar" aria-hidden="true">?</span>
           </a>
         </div>
@@ -44,15 +44,15 @@
 
       <main id="app-main" class="app-main" tabindex="-1">
         <div id="view-root" class="view-root">
-          <section class="view-loading" aria-label="Chargement">
-            <p class="muted">Chargement…</p>
+          <section class="view-loading" aria-label="Chargement" data-i18n-aria="common.loadingAria">
+            <p class="muted" data-i18n="common.loading">Chargement…</p>
           </section>
         </div>
       </main>
 
       <footer class="app-footer">
-        <p class="muted small">Nim P2P — sans serveur applicatif. Données locales au navigateur.</p>
-        <p class="muted small"><a href="#/history">Historique</a> · <a href="#/ranking">Classement</a> · <a href="#/settings">Paramètres</a> · <a href="#/about">À propos</a></p>
+        <p class="muted small" data-i18n="footer.note">Nim P2P — sans serveur applicatif. Données locales au navigateur.</p>
+        <p class="muted small"><a href="#/history" data-i18n="nav.history">Historique</a> · <a href="#/ranking" data-i18n="nav.ranking">Classement</a> · <a href="#/settings" data-i18n="nav.settings">Paramètres</a> · <a href="#/about" data-i18n="nav.about">À propos</a></p>
       </footer>
     </div>
 
@@ -61,7 +61,7 @@
 
     <noscript>
       <div class="noscript">
-        <p>Cette application nécessite JavaScript (modules ES).</p>
+        <p data-i18n="noscript.message">Cette application nécessite JavaScript (modules ES).</p>
       </div>
     </noscript>
 

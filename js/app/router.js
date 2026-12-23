@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 var routes = [];
 var notFoundHandler = null;
 
@@ -20,6 +22,10 @@ export function start() {
   window.addEventListener('hashchange', function () {
     resolve();
   });
+  resolve();
+}
+
+export function refresh() {
   resolve();
 }
 
@@ -76,6 +82,6 @@ function resolve() {
     notFoundHandler(path);
   } else {
     var root = document.getElementById('view-root');
-    if (root) root.textContent = 'Page introuvable.';
+    if (root) root.textContent = t('404.title');
   }
 }

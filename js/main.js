@@ -1,5 +1,5 @@
 import { CONFIG, validateConfig } from './app/config.js';
-import { initI18n, t, getLang } from './app/i18n.js';
+import { initI18n, t, getLang, reasonText } from './app/i18n.js';
 import { applyPreferences } from './app/preferences.js';
 import { addRoute, start as startRouter, setNotFound } from './app/router.js';
 import { setState } from './app/store.js';
@@ -50,7 +50,7 @@ function boot() {
   addRoute('/room/new', function () {
     var result = createRoom(profile);
     if (!result.ok) {
-      mount(function (root) { renderError(root, result.reason); });
+      mount(function (root) { renderError(root, reasonText(result.reason)); });
       return;
     }
     location.hash = '#/room/' + encodeURIComponent(result.code);
@@ -70,7 +70,7 @@ function boot() {
   addRoute('/room/:code', function (params) {
     var s = getSession();
     if (!s.room || s.code !== params.code) {
-      mount(function (root) { renderError(root, 'Salon introuvable. Crée ou rejoins un salon depuis l\'accueil.'); });
+      mount(function (root) { renderError(root, t('err.roomNotFoundLong')); });
       return;
     }
     mount(function (root) {
@@ -84,7 +84,7 @@ function boot() {
 
   addRoute('/game', function () {
     if (!getSession().game) {
-      mount(function (root) { renderError(root, 'Aucune partie en cours.'); });
+      mount(function (root) { renderError(root, t('err.noGame')); });
       return;
     }
     mount(function (root) {
@@ -175,29 +175,31 @@ function boot() {
       var resumed = resumeSession(profile);
       if (!resumed.ok) {
         discardSavedSession();
-        toast('Reprise de session impossible : ' + resumed.reason, 'danger');
+        toast(t('session.resumeFailed', { reason: reasonText(resumed.reason) }), 'danger');
       }
     } else {
-      setGlobalBanner('Une partie en cours peut être reprise.', 'warn', {
+      setGlobalBanner(t('session.resumable'), 'warn', {
         id: 'banner-resume-session',
-        label: 'Reprendre la partie',
+        messageKey: 'session.resumable',
+        label: t('session.resumeAction'),
+        labelKey: 'session.resumeAction',
         onClick: function () {
           var r = resumeSession(getProfile());
           setGlobalBanner('');
           if (r.ok) location.hash = '#/game';
-          else toast('Reprise impossible : ' + r.reason, 'danger');
+          else toast(t('session.resumeFailedShort', { reason: reasonText(r.reason) }), 'danger');
         }
       });
     }
   }
 
   window.addEventListener('error', function (ev) {
-    var msg = ev && ev.message ? ev.message : 'erreur inconnue';
-    toast('Erreur inattendue : ' + msg, 'danger');
+    var msg = ev && ev.message ? ev.message : t('err.unknown');
+    toast(t('err.unexpected', { msg: msg }), 'danger');
   });
   window.addEventListener('unhandledrejection', function (ev) {
-    var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'promesse rejetée';
-    toast('Erreur inattendue : ' + reason, 'danger');
+    var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : t('err.rejected');
+    toast(t('err.unexpected', { msg: reason }), 'danger');
   });
 
   startRouter();
@@ -229,7 +231,7 @@ function renderPlaceholder(name, titleKey) {
       '<section class="card">' +
         '<p class="kicker">' + escapeHtml(name) + '</p>' +
         '<h1 class="card__title">' + escapeHtml(t(titleKey)) + '</h1>' +
-        '<p class="muted mt-3">Écran en cours de construction.</p>' +
+        '<p class="muted mt-3">' + escapeHtml(t('common.underConstruction')) + '</p>' +
       '</section>';
   };
 }
@@ -237,10 +239,10 @@ function renderPlaceholder(name, titleKey) {
 function renderError(root, message) {
   root.innerHTML =
     '<section class="card">' +
-      '<p class="kicker">Erreur</p>' +
-      '<h1 class="card__title">Impossible de continuer</h1>' +
+      '<p class="kicker">' + escapeHtml(t('common.error')) + '</p>' +
+      '<h1 class="card__title">' + escapeHtml(t('err.cannotContinue')) + '</h1>' +
       '<p class="muted mt-3">' + escapeHtml(message) + '</p>' +
-      '<a class="btn btn--primary mt-4" href="#/">Retour à l\'accueil</a>' +
+      '<a class="btn btn--primary mt-4" href="#/">' + escapeHtml(t('common.back')) + '</a>' +
     '</section>';
 }
 

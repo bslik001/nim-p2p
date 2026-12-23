@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { on, off, emit } from './eventBus.js';
 import { getSession } from './session.js';
 import { saveResult } from '../controllers/resultController.js';
@@ -38,7 +39,6 @@ function onState(evt) {
   var participants = (session.room && session.room.state().participants) || [];
   var host = participants.filter(function (p) { return p.role === 'HOST'; })[0] || {};
   var guest = participants.filter(function (p) { return p.role === 'GUEST'; })[0] || {};
-  var profile = { pseudo: 'Moi' };
 
   var winnerRole = e.state.winner != null ? e.state.winner : st.winner;
   var arcadeCtx = session.arcade
@@ -62,9 +62,9 @@ function onState(evt) {
     finalHash: st.lastHash,
     myRole: ctx.role,
     hostId: host.id || session.code,
-    hostPseudo: host.pseudo || 'Hôte',
+    hostPseudo: host.pseudo || t('room.host'),
     guestId: guest.id || session.opponentId || '',
-    guestPseudo: guest.pseudo || (ctx.bot ? 'Bot' : 'Invité'),
+    guestPseudo: guest.pseudo || (ctx.bot ? 'Bot' : t('end.guestFallback')),
     bot: ctx.bot,
     arcade: arcadeCtx,
     tournoi: tournoiCtx
