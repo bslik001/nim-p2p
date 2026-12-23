@@ -14,3 +14,7 @@ hum
 
 # Maquettes locales (non versionnées)
 maquettes ui ux/
+
+# Outils de développement locaux
+tests/
+scripts/
