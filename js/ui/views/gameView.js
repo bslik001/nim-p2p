@@ -1,4 +1,4 @@
-import { t } from '../../app/i18n.js';
+import { t, reasonText } from '../../app/i18n.js';
 import { on, off } from '../../app/eventBus.js';
 import { getProfile, getSettings } from '../../storage/local.js';
 import { escapeHtml } from '../../utils/dom.js';
@@ -25,8 +25,8 @@ export function renderGame(container, params, ctx) {
       }
     }
     var forced = s.payload && s.payload.forced;
-    if (forced && forced.mode) return 'Adversaire';
-    return s.role === 'HOST' ? 'Adversaire' : 'Hôte';
+    if (forced && forced.mode) return t('room.guest');
+    return s.role === 'HOST' ? t('room.guest') : t('room.host');
   }
 
   function formatTimer(ms) {
@@ -57,10 +57,10 @@ export function renderGame(container, params, ctx) {
   }
 
   function cardLabel(role, info, isSelf, st) {
-    if (st.status === 'PAUSE') return 'Partie en pause';
-    if (st.status !== 'EN_COURS') return 'Partie terminée';
-    if (info.active) return isSelf ? 'À toi de jouer' : 'À son tour';
-    return isSelf ? 'En attente de l\'adversaire' : 'En attente de ton coup';
+    if (st.status === 'PAUSE') return t('game.paused');
+    if (st.status !== 'EN_COURS') return t('game.finished');
+    if (info.active) return isSelf ? t('game.yourturn') : t('game.opponentTurn');
+    return isSelf ? t('game.waitingOpponent') : t('game.waitingYourMove');
   }
 
   function pauseInfo() {
@@ -75,13 +75,13 @@ export function renderGame(container, params, ctx) {
   function renderBoard(lines, interactive) {
     var html = '';
     for (var i = 0; i < lines.length; i++) {
-      html += '<div class="board__row"><span class="board__label">L' + (i + 1) + '</span><div class="board__sticks">';
+      html += '<div class="board__row"><span class="board__label">' + escapeHtml(t('game.lineShort')) + (i + 1) + '</span><div class="board__sticks">';
       for (var j = 0; j < lines[i]; j++) {
         var selected = i === selection.ligne && j >= lines[i] - selection.qte;
         html += '<button type="button" class="stick' + (selected ? ' is-selected' : '') + '"' +
           ' data-line="' + i + '" data-index="' + j + '"' +
           (interactive ? '' : ' disabled') +
-          ' aria-label="Ligne ' + (i + 1) + ', bâtonnet ' + (j + 1) + '"' +
+          ' aria-label="' + escapeHtml(t('game.stickAria', { line: i + 1, stick: j + 1 })) + '"' +
           ' aria-pressed="' + (selected ? 'true' : 'false') + '"></button>';
       }
       html += '</div></div>';
@@ -90,14 +90,14 @@ export function renderGame(container, params, ctx) {
   }
 
   function renderMoves(events) {
-    if (!events.length) return '<p class="muted small">Aucun coup pour le moment.</p>';
+    if (!events.length) return '<p class="muted small">' + escapeHtml(t('game.noMoves')) + '</p>';
     var html = '';
     for (var i = 0; i < events.length; i++) {
       var e = events[i];
       var who = e.joueur === s.role ? profile.pseudo : other();
       var line = e.kind === 'MOVE'
-        ? 'L' + (e.ligne + 1) + ' −' + e.qte + (e.auto ? ' (auto)' : '')
-        : 'Joker : mode inversé';
+        ? t('game.lineShort') + (e.ligne + 1) + ' −' + e.qte + (e.auto ? ' (auto)' : '')
+        : t('game.jokerReversed');
       html += '<div class="move-row' + (i === events.length - 1 ? ' is-last' : '') + '">' +
         (i + 1) + '. ' + escapeHtml(who) + ' ' + escapeHtml(line) +
         ' · ' + (Number(e.tempsMs) / 1000).toFixed(1) + ' s</div>';
@@ -110,33 +110,33 @@ export function renderGame(container, params, ctx) {
     var st = game.state();
     var manual = st.pauseReason === 'MANUAL';
     var title = manual
-      ? 'Partie en pause'
+      ? t('game.paused')
       : (st.pauseWho && st.pauseWho !== s.role
-        ? other() + ' est absent — reconnexion en attente'
-        : 'Partie en pause');
+        ? t('game.opponentAway', { name: other() })
+        : t('game.paused'));
     var body = manual
-      ? '<p class="small">La partie est en pause. Le chrono est figé.</p>' +
-        '<p class="muted small">L\'hôte peut reprendre la partie ou l\'abandonner.</p>'
-      : '<p class="small">La partie est en pause. Le chrono est figé.</p>' +
+      ? '<p class="small">' + escapeHtml(t('game.pausedBody')) + '</p>' +
+        '<p class="muted small">' + escapeHtml(t('game.pausedHostHint')) + '</p>'
+      : '<p class="small">' + escapeHtml(t('game.pausedBody')) + '</p>' +
         '<div class="pause-overlay__count" id="pause-countdown">' + info.sec + ' s</div>' +
         '<div class="pause-overlay__bar" aria-hidden="true"><span id="pause-progress" style="width:' + info.pct.toFixed(1) + '%"></span></div>' +
-        '<p class="muted small">Passé ce délai, la partie sera déclarée en forfait.</p>';
-    return '<div class="pause-overlay" role="alertdialog" aria-live="assertive" aria-label="Partie en pause">' +
+        '<p class="muted small">' + escapeHtml(t('game.pausedForfeitNote')) + '</p>';
+    return '<div class="pause-overlay" role="alertdialog" aria-live="assertive" aria-label="' + escapeHtml(t('game.paused')) + '">' +
       '<p class="pause-overlay__title">' + escapeHtml(title) + '</p>' + body +
       '</div>';
   }
 
   function renderTerminal(st) {
     if (st.status === 'TERMINEE') {
-      return '<div class="banner banner--ok" role="status">Partie terminée — vainqueur : ' +
-        escapeHtml(st.winner === s.role ? profile.pseudo : other()) + '</div>';
+      return '<div class="banner banner--ok" role="status">' +
+        escapeHtml(t('game.terminalWinner', { name: st.winner === s.role ? profile.pseudo : other() })) + '</div>';
     }
     if (st.status === 'FORFAIT') {
-      return '<div class="banner banner--warn" role="status">Partie terminée par forfait ou abandon — vainqueur : ' +
-        escapeHtml(st.winner === s.role ? profile.pseudo : other()) + '</div>';
+      return '<div class="banner banner--warn" role="status">' +
+        escapeHtml(t('game.terminalForfeit', { name: st.winner === s.role ? profile.pseudo : other() })) + '</div>';
     }
     if (st.status === 'INVALIDEE') {
-      return '<div class="banner banner--danger" role="alert">Partie invalidée — comportement suspect détecté.</div>';
+      return '<div class="banner banner--danger" role="alert">' + escapeHtml(t('game.terminalInvalid')) + '</div>';
     }
     return '';
   }
@@ -157,7 +157,8 @@ export function renderGame(container, params, ctx) {
     var html = '<div class="game">';
 
     if (st.incident) {
-      html += '<div class="banner banner--warn" role="status">Incident : ' + escapeHtml(st.incident) + '</div>';
+      html += '<div class="banner banner--warn" role="status">' +
+        escapeHtml(t('game.incident', { reason: reasonText(st.incident) })) + '</div>';
     }
 
     html +=
@@ -171,47 +172,51 @@ export function renderGame(container, params, ctx) {
 
         '<div class="card board-card">' +
           '<span class="mode-badge">' + escapeHtml(local.mode === 'MBOUTMAN'
-            ? 'MBOUTMAN : prendre le dernier bâtonnet fait perdre'
-            : 'DONMAN : prendre le dernier bâtonnet fait gagner') + '</span>' +
+            ? t('game.mode.mboutmanDesc')
+            : t('game.mode.donmanDesc')) + '</span>' +
           '<div class="board-wrap mt-4">' +
             '<div class="board">' + renderBoard(local.lignes, myTurn) + '</div>' +
             (paused && !isSpectator ? renderPauseOverlay() : '') +
           '</div>' +
           '<p class="muted small mt-3" id="selection-hint">' +
-            (selection.qte ? selection.qte + ' bâtonnet(s) sélectionné(s) sur L' + (selection.ligne + 1) : 'Sélectionne des bâtonnets sur une ligne.') +
+            escapeHtml(selection.qte
+              ? t('game.selectionHint', { qte: selection.qte, line: selection.ligne + 1 })
+              : t('game.selectHint')) +
           '</p>' +
         '</div>' +
 
         '<div class="card pl turn-card' + (myClock.active ? ' turn-card--active' : '') + '">' +
           '<span class="avatar">' + escapeHtml((profile.avatar || 'A').slice(0, 1)) + '</span>' +
-          '<div><b>' + escapeHtml(s.role === 'SPECTATOR' ? 'Spectateur' : profile.pseudo) + '</b> <span class="mut">' + escapeHtml(profile.score) + '</span>' +
-            '<div class="mut small">' + (isSpectator ? 'Lecture seule' : escapeHtml(cardLabel(myRole, myClock, true, st))) + '</div></div>' +
+          '<div><b>' + escapeHtml(s.role === 'SPECTATOR' ? t('game.spectator') : profile.pseudo) + '</b> <span class="mut">' + escapeHtml(profile.score) + '</span>' +
+            '<div class="mut small">' + (isSpectator ? escapeHtml(t('game.readOnly')) : escapeHtml(cardLabel(myRole, myClock, true, st))) + '</div></div>' +
           '<span class="' + myClock.className + '" id="my-timer">' + myClock.text + '</span>' +
         '</div>' +
 
         '<div class="game-actions">' +
           (isSpectator
-            ? '<span class="muted small">Mode spectateur — lecture seule</span>' +
-              '<button class="btn btn--secondary" id="btn-leave-game" type="button">Quitter la partie</button>'
+            ? '<span class="muted small">' + escapeHtml(t('game.spectatorMode')) + '</span>' +
+              '<button class="btn btn--secondary" id="btn-leave-game" type="button">' + escapeHtml(t('game.leave')) + '</button>'
             : '<button class="btn btn--primary" id="btn-validate" type="button"' + (myTurn && selection.qte ? '' : ' disabled') + '>' + escapeHtml(t('game.confirm')) + '</button>' +
-              '<button class="btn btn--secondary" id="btn-joker" type="button"' + (myTurn && !jokerUnavailable ? '' : ' disabled') + '>Utiliser Joker</button>' +
+              '<button class="btn btn--secondary" id="btn-joker" type="button"' + (myTurn && !jokerUnavailable ? '' : ' disabled') + '>' + escapeHtml(t('game.useJoker')) + '</button>' +
               (s.role === 'HOST' && running
-                ? '<button class="btn btn--secondary" id="btn-pause" type="button">Pause</button>'
+                ? '<button class="btn btn--secondary" id="btn-pause" type="button">' + escapeHtml(t('game.pause')) + '</button>'
                 : '') +
               (s.role === 'HOST' && paused
-                ? '<button class="btn btn--primary" id="btn-resume" type="button">Reprendre</button>'
+                ? '<button class="btn btn--primary" id="btn-resume" type="button">' + escapeHtml(t('game.resume')) + '</button>'
                 : '') +
-              '<button class="btn btn--danger" id="btn-resign" type="button"' + (st.status === 'EN_COURS' || st.status === 'PAUSE' ? '' : ' disabled') + '>Abandonner</button>') +
+              '<button class="btn btn--danger" id="btn-resign" type="button"' + (st.status === 'EN_COURS' || st.status === 'PAUSE' ? '' : ' disabled') + '>' + escapeHtml(t('game.resign')) + '</button>') +
         '</div>' +
 
         renderTerminal(st) +
       '</section>' +
 
       '<aside class="game__side">' +
-        '<div class="card"><b>Coups</b><div class="move-list mono small mt-3">' + renderMoves(game.events()) + '</div>' +
-          '<div class="mut small mt-4">Empreinte : ' + escapeHtml(st.lastHash) + '</div></div>' +
-        '<div class="card"><b>Salon</b><div class="mut small mt-3">' +
-          'Code : ' + escapeHtml(s.code) + '<br>Chrono : ' + Math.round(moveMs / 1000) + ' s<br>Empreintes vérifiées' +
+        '<div class="card"><b>' + escapeHtml(t('game.moves')) + '</b><div class="move-list mono small mt-3">' + renderMoves(game.events()) + '</div>' +
+          '<div class="mut small mt-4">' + escapeHtml(t('game.hash')) + escapeHtml(st.lastHash) + '</div></div>' +
+        '<div class="card"><b>' + escapeHtml(t('game.room')) + '</b><div class="mut small mt-3">' +
+          escapeHtml(t('game.code')) + escapeHtml(s.code) + '<br>' +
+          escapeHtml(t('game.clock')) + Math.round(moveMs / 1000) + ' s<br>' +
+          escapeHtml(t('game.fingerprintsOk')) +
         '</div></div>' +
       '</aside>' +
 
@@ -236,18 +241,18 @@ export function renderGame(container, params, ctx) {
   }
 
   function onResume() {
-    toast('La partie reprend', 'ok');
+    toast(t('game.resumedToast'), 'ok');
   }
 
   function onForfeit(detail) {
     var d = (detail && detail.detail) || detail || {};
     if (!d || !d.winner) return;
-    toast(d.winner === s.role ? 'Victoire par abandon ou forfait' : 'Défaite par abandon ou forfait',
+    toast(d.winner === s.role ? t('game.winForfeitToast') : t('game.loseForfeitToast'),
       d.winner === s.role ? 'ok' : 'warn');
   }
 
   function onReconnected() {
-    toast('Connexion rétablie : la partie reprend', 'ok');
+    toast(t('game.reconnectedToast'), 'ok');
   }
 
   container.addEventListener('click', function (e) {
@@ -283,9 +288,9 @@ export function renderGame(container, params, ctx) {
     }
     if (target.id === 'btn-resign') {
       confirmDialog({
-        title: 'Abandonner la partie ?',
-        message: 'Ton adversaire remportera la victoire et le score sera mis à jour.',
-        confirmLabel: 'Abandonner',
+        title: t('game.resignTitle'),
+        message: t('game.resignMessage'),
+        confirmLabel: t('game.resignConfirm'),
         cancelLabel: t('common.cancel'),
         danger: true
       }).then(function (ok) {

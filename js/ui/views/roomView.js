@@ -1,4 +1,4 @@
-import { t } from '../../app/i18n.js';
+import { t, reasonText } from '../../app/i18n.js';
 import { on, off } from '../../app/eventBus.js';
 import { escapeHtml } from '../../utils/dom.js';
 
@@ -16,16 +16,16 @@ export function renderRoom(container, params, ctx) {
             '<span class="pill-code" id="room-code">' + escapeHtml(code) + '</span>' +
             '<button class="btn btn--secondary" id="btn-copy-code" type="button">' + escapeHtml(t('room.copyLink')) + '</button>' +
           '</div>' +
-          '<p class="muted small mt-3">Ou partage le lien : <span class="mono" id="room-link">' + escapeHtml(link) + '</span></p>' +
+          '<p class="muted small mt-3">' + escapeHtml(t('room.shareLink')) + ' <span class="mono" id="room-link">' + escapeHtml(link) + '</span></p>' +
           '<p class="field__error" id="room-copy-feedback" aria-live="polite"></p>' +
         '</div>' +
 
         '<div class="card">' +
-          '<p class="kicker">Participants</p>' +
+          '<p class="kicker">' + escapeHtml(t('room.participants')) + '</p>' +
           '<div id="room-players"></div>' +
           '<div class="player-row">' +
             '<span class="avatar avatar--sm">0</span>' +
-            '<div class="player-row__name muted">Spectateurs connectés</div>' +
+            '<div class="player-row__name muted">' + escapeHtml(t('room.spectators')) + '</div>' +
             '<span><b id="spect-count">0</b> <span class="muted">/ 20</span></span>' +
           '</div>' +
         '</div>' +
@@ -33,13 +33,13 @@ export function renderRoom(container, params, ctx) {
 
       '<section class="room__col">' +
         '<div class="card" id="room-config-card">' +
-          '<p class="kicker">Paramètres de l\'hôte</p>' +
+          '<p class="kicker">' + escapeHtml(t('room.params')) + '</p>' +
           '<div class="field">' +
-            '<label class="field__label" for="move-ms">Durée d\'un coup (secondes)</label>' +
+            '<label class="field__label" for="move-ms">' + escapeHtml(t('room.move')) + '</label>' +
             '<input class="input" id="move-ms" type="number" min="5" max="120" value="15">' +
           '</div>' +
           '<div class="field mt-4">' +
-            '<label class="field__label" for="reconnect-ms">Délai de reconnexion avant forfait (secondes)</label>' +
+            '<label class="field__label" for="reconnect-ms">' + escapeHtml(t('room.grace')) + '</label>' +
             '<input class="input" id="reconnect-ms" type="number" min="5" max="120" value="15">' +
           '</div>' +
         '</div>' +
@@ -48,8 +48,8 @@ export function renderRoom(container, params, ctx) {
           '<div class="room-status">' +
             '<span class="dot" id="room-status-dot"></span>' +
             '<div>' +
-              '<p class="room-status__title" id="room-status-title">En attente d\'un adversaire…</p>' +
-              '<p class="muted small mt-2" id="room-status-sub">Le plateau, le mode et le premier joueur seront tirés ensemble par les deux joueurs.</p>' +
+              '<p class="room-status__title" id="room-status-title">' + escapeHtml(t('room.waiting')) + '</p>' +
+              '<p class="muted small mt-2" id="room-status-sub">' + escapeHtml(t('room.syncInfo')) + '</p>' +
             '</div>' +
           '</div>' +
           '<button class="btn btn--primary btn--big" id="btn-start-game" type="button" disabled>' +
@@ -82,15 +82,15 @@ export function renderRoom(container, params, ctx) {
         '<div class="player-row">' +
           '<span class="avatar avatar--sm">' + escapeHtml(String(p.avatar || p.pseudo || '?').slice(0, 2)) + '</span>' +
           '<div class="player-row__name"><b>' + escapeHtml(p.pseudo) + '</b> <span class="muted">' + escapeHtml(p.score) + '</span></div>' +
-          '<span class="badge">' + escapeHtml(p.role === 'HOST' ? 'Hôte' : 'Adversaire') + '</span>' +
+          '<span class="badge">' + escapeHtml(p.role === 'HOST' ? t('room.host') : t('room.guest')) + '</span>' +
         '</div>';
     }
     if (!list.some(function (p) { return p.role === 'GUEST'; })) {
       html +=
         '<div class="player-row">' +
           '<span class="avatar avatar--sm">?</span>' +
-          '<div class="player-row__name"><b>En attente…</b></div>' +
-          '<span class="badge">Adversaire</span>' +
+          '<div class="player-row__name"><b>' + escapeHtml(t('room.waitingShort')) + '</b></div>' +
+          '<span class="badge">' + escapeHtml(t('room.guest')) + '</span>' +
         '</div>';
     }
     playersEl.innerHTML = html;
@@ -102,9 +102,9 @@ export function renderRoom(container, params, ctx) {
     startBtn.disabled = !isHost || !hasGuest || st.status !== 'WAITING';
     statusDot.className = 'dot' + (st.status === 'RUNNING' ? ' dot--ok' : hasGuest ? ' dot--warn' : '');
     statusTitle.textContent = st.status === 'RUNNING'
-      ? 'Partie en cours'
-      : (hasGuest ? 'Adversaire connecté — l\'hôte peut lancer la partie.' : 'En attente d\'un adversaire…');
-    errorEl.textContent = st.error ? String(st.error) : '';
+      ? t('room.running')
+      : (hasGuest ? t('room.guestConnected') : t('room.waiting'));
+    errorEl.textContent = st.error ? reasonText(st.error) : '';
     moveInput.value = String(Math.round(st.config.moveMs / 1000));
     graceInput.value = String(Math.round(st.config.graceMs / 1000));
   }
@@ -155,7 +155,7 @@ export function renderRoom(container, params, ctx) {
 function copyText(text, feedbackEl) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function () {
-      feedbackEl.textContent = 'Code copié.';
+      feedbackEl.textContent = t('room.codeCopied');
     }).catch(function () {
       fallbackCopy(text, feedbackEl);
     });
@@ -174,9 +174,9 @@ function fallbackCopy(text, feedbackEl) {
   area.select();
   try {
     document.execCommand('copy');
-    feedbackEl.textContent = 'Code copié.';
+    feedbackEl.textContent = t('room.codeCopied');
   } catch (e) {
-    feedbackEl.textContent = 'Copie impossible. Copie le code manuellement.';
+    feedbackEl.textContent = t('room.copyFailed');
   }
   document.body.removeChild(area);
 }
