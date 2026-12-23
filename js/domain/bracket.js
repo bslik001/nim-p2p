@@ -1,3 +1,4 @@
+import { t } from '../app/i18n.js';
 export var SIZES = [4, 8, 16];
 
 export function buildBracket(size, players) {
@@ -6,8 +7,8 @@ export function buildBracket(size, players) {
   }
   var list = [];
   for (var i = 0; i < size; i++) {
-    var p = players && players[i] ? players[i] : { peerId: null, pseudo: 'Place ' + (i + 1) };
-    list.push({ peerId: p.peerId || null, pseudo: p.pseudo || 'Joueur ' + (i + 1), score: p.score || 1200 });
+    var p = players && players[i] ? players[i] : { peerId: null, pseudo: t('tournament.seedSlot', { n: i + 1 }) };
+    list.push({ peerId: p.peerId || null, pseudo: p.pseudo || t('tournament.playerFallback', { n: i + 1 }), score: p.score || 1200 });
   }
 
   var rounds = [];
