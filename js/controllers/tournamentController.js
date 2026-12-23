@@ -1,3 +1,4 @@
+import { t } from '../app/i18n.js';
 import { CONFIG } from '../app/config.js';
 import { envelope } from '../network/protocol.js';
 import { buildBracket, advance, matchesToPlay } from '../domain/bracket.js';
@@ -87,7 +88,7 @@ export function createTournamentController(options) {
     if (!existing) {
       state.participants.push({
         peerId: String(peerId).slice(0, 32),
-        pseudo: String(p.pseudo || 'Joueur').slice(0, 20),
+        pseudo: String(p.pseudo || t('common.player')).slice(0, 20),
         score: Number.isFinite(p.score) ? p.score : CONFIG.SCORE_START,
         connected: true
       });
@@ -302,7 +303,7 @@ export function createTournamentController(options) {
 
   function join() {
     if (role !== 'HOST' && transport) {
-      send('T_HELLO', { peerId: myId, pseudo: profile.pseudo || 'Joueur', score: profile.score || CONFIG.SCORE_START });
+      send('T_HELLO', { peerId: myId, pseudo: profile.pseudo || t('common.player'), score: profile.score || CONFIG.SCORE_START });
     }
     return { ok: true };
   }
