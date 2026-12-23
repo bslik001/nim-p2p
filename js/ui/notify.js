@@ -1,5 +1,6 @@
 // Toasts et modales de confirmation (accessibles, sans dépendance).
 import { CONFIG } from '../app/config.js';
+import { t } from '../app/i18n.js';
 import { escapeHtml } from '../utils/dom.js';
 
 export function toast(message, kind, ms) {
@@ -28,12 +29,12 @@ export function confirmDialog(options) {
     root.innerHTML =
       '<div class="modal-backdrop" data-modal-backdrop>' +
         '<div class="modal card" role="dialog" aria-modal="true" aria-labelledby="modal-title">' +
-          '<h2 class="card__title" id="modal-title">' + escapeHtml(o.title || 'Confirmer') + '</h2>' +
+          '<h2 class="card__title" id="modal-title">' + escapeHtml(o.title || t('common.confirm')) + '</h2>' +
           '<p class="muted mt-3">' + escapeHtml(o.message || '') + '</p>' +
           '<div class="modal__actions mt-6">' +
-            '<button class="btn btn--secondary" type="button" id="modal-cancel">' + escapeHtml(o.cancelLabel || 'Annuler') + '</button>' +
+            '<button class="btn btn--secondary" type="button" id="modal-cancel">' + escapeHtml(o.cancelLabel || t('common.cancel')) + '</button>' +
             '<button class="btn ' + (o.danger ? 'btn--danger' : 'btn--primary') + '" type="button" id="modal-ok">' +
-              escapeHtml(o.confirmLabel || 'Confirmer') + '</button>' +
+              escapeHtml(o.confirmLabel || t('common.confirm')) + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -81,6 +82,7 @@ export function setGlobalBanner(message, kind, action) {
   banner.setAttribute('role', 'status');
   var text = document.createElement('span');
   text.textContent = String(message);
+  if (action && action.messageKey) text.setAttribute('data-i18n', action.messageKey);
   banner.appendChild(text);
   if (action && action.label) {
     var btn = document.createElement('button');
@@ -88,6 +90,7 @@ export function setGlobalBanner(message, kind, action) {
     btn.className = 'btn btn--small btn--secondary';
     btn.id = action.id || 'banner-action';
     btn.textContent = String(action.label);
+    if (action.labelKey) btn.setAttribute('data-i18n', action.labelKey);
     btn.addEventListener('click', function () {
       if (typeof action.onClick === 'function') action.onClick();
     });

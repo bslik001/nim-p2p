@@ -11,7 +11,7 @@ export function renderEnd(container, params, ctx) {
   container.innerHTML =
     '<div class="end">' +
       '<h1 class="page-title">' + escapeHtml(t('end.title')) + '</h1>' +
-      '<div class="mt-6" id="end-body"><section class="card"><p class="muted">Chargement…</p></section></div>' +
+      '<div class="mt-6" id="end-body"><section class="card"><p class="muted">' + escapeHtml(t('common.loading')) + '</p></section></div>' +
     '</div>';
 
   var body = container.querySelector('#end-body');
@@ -19,7 +19,7 @@ export function renderEnd(container, params, ctx) {
 
   getGame(gameId).then(function (game) {
     if (!game) {
-      body.innerHTML = '<section class="card"><p class="muted">Partie introuvable.</p></section>';
+      body.innerHTML = '<section class="card"><p class="muted">' + escapeHtml(t('end.notFound')) + '</p></section>';
       return;
     }
     return Promise.all([verifyReplay(game), scoresForGame(gameId)]).then(function (rows) {
@@ -31,8 +31,8 @@ export function renderEnd(container, params, ctx) {
 
   function renderSummary(game, check, scoreRows) {
     var players = Array.isArray(game.joueurs) ? game.joueurs : [];
-    var host = players[0] || { pseudo: 'Hôte' };
-    var guest = players[1] || { pseudo: 'Invité' };
+    var host = players[0] || { pseudo: t('room.host') };
+    var guest = players[1] || { pseudo: t('end.guestFallback') };
     var localRole = game.localRole === 'GUEST' ? 'GUEST' : 'HOST';
     var won = game.resultat.vainqueur === localRole;
     var hostWon = game.resultat.vainqueur === 'HOST';
@@ -56,22 +56,23 @@ export function renderEnd(container, params, ctx) {
       '<section class="card">' +
         '<p class="kicker">' + escapeHtml(t('end.title')) + '</p>' +
         '<h2 class="card__title mt-3">' + (won ? escapeHtml(t('end.win')) : escapeHtml(t('end.lose'))) + '</h2>' +
-        '<p class="mt-2">' + escapeHtml(winner.pseudo) + ' bat ' + escapeHtml(loser.pseudo) +
-          ' en mode ' + escapeHtml(game.modeInitial || '—') + '</p>' +
+        '<p class="mt-2">' + escapeHtml(t('end.summary', {
+          winner: winner.pseudo, loser: loser.pseudo, mode: game.modeInitial || '—'
+        })) + '</p>' +
         '<div class="stat-grid mt-4">' +
-          tile(scoreBefore !== null ? scoreBefore + ' → ' + scoreAfter : '—', 'Score') +
-          tile((delta >= 0 ? '+' : '') + delta, 'Variation') +
-          tile(String(game.coups.length), 'Coups') +
-          tile(avg ? avg.toFixed(1) + ' s' : '—', 'Temps moyen') +
+          tile(scoreBefore !== null ? scoreBefore + ' → ' + scoreAfter : '—', t('end.score')) +
+          tile((delta >= 0 ? '+' : '') + delta, t('end.delta')) +
+          tile(String(game.coups.length), t('end.moves')) +
+          tile(avg ? avg.toFixed(1) + ' s' : '—', t('end.avgTime')) +
         '</div>' +
         '<p class="banner ' + (check.ok ? 'banner--ok' : 'banner--warn') + ' mt-4">' +
-          (check.ok ? 'Intégrité vérifiée : toutes les empreintes sont conformes'
-                    : 'Fichier modifié à partir du coup n° ' + (check.at || '?')) +
+          (check.ok ? escapeHtml(t('end.integrityOk'))
+                    : escapeHtml(t('replay.tampered', { n: check.at || '?' }))) +
         '</p>' +
         '<div class="game-actions mt-4">' +
           '<button class="btn btn--secondary" id="end-review" type="button">' + escapeHtml(t('end.review')) + '</button>' +
-          '<button class="btn btn--secondary" id="end-json" type="button">Télécharger en .json</button>' +
-          '<button class="btn btn--secondary" id="end-csv" type="button">Télécharger en .csv</button>' +
+          '<button class="btn btn--secondary" id="end-json" type="button">' + escapeHtml(t('end.downloadJson')) + '</button>' +
+          '<button class="btn btn--secondary" id="end-csv" type="button">' + escapeHtml(t('end.downloadCsv')) + '</button>' +
           '<a class="btn btn--primary" href="#/">' + escapeHtml(t('common.back')) + '</a>' +
         '</div>' +
       '</section>';
