@@ -1,4 +1,6 @@
 // Seul module qui appelle new Chart(...).
+import { t } from '../app/i18n.js';
+
 function ChartCtor() {
   return globalThis.Chart || null;
 }
@@ -41,7 +43,7 @@ export function createDoughnut(canvas, wins, losses) {
   return new Chart(canvas, {
     type: 'doughnut',
     data: {
-      labels: ['Victoires', 'Défaites'],
+      labels: [t('chart.wins'), t('chart.losses')],
       datasets: [{
         data: [wins, losses],
         backgroundColor: [themeColor('--accent', '#8bc34a'), themeColor('--danger', '#ef6b5b')],
@@ -61,7 +63,7 @@ export function createBars(canvas, rows) {
     data: {
       labels: rows.map(function (r, i) { return 'P' + (i + 1); }),
       datasets: [{
-        label: 'Temps de décision (s)',
+        label: t('chart.decisionTime'),
         data: rows.map(function (r) { return Math.round(r.avgMs / 100) / 10; }),
         backgroundColor: themeColor('--accent', '#8bc34a'),
         borderRadius: 6
@@ -85,7 +87,7 @@ export function createLine(canvas, series) {
     data: {
       labels: series.map(function (s, i) { return 'P' + (i + 1); }),
       datasets: [{
-        label: 'Score',
+        label: t('chart.score'),
         data: series.map(function (s) { return s.score; }),
         tension: 0.25,
         fill: false,

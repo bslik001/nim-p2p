@@ -1,5 +1,7 @@
+import { t } from '../app/i18n.js';
+
 export function readTextFile(file) {
-  if (!file) return Promise.reject(new Error('Aucun fichier'));
+  if (!file) return Promise.reject(new Error(t('err.noFile')));
   if (typeof file.text === 'function') return file.text();
   return new Promise(function (resolve, reject) {
     var reader = new FileReader();

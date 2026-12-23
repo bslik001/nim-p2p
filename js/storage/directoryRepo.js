@@ -1,3 +1,4 @@
+import { t } from '../app/i18n.js';
 import { CONFIG } from '../app/config.js';
 import { put, get, getAll, del } from './db.js';
 
@@ -48,7 +49,7 @@ export function prune(keep) {
 function normalize(e) {
   return {
     peerId: String(e.peerId).slice(0, 32),
-    pseudo: String(e.pseudo || 'Joueur').slice(0, 20),
+    pseudo: String(e.pseudo || t('common.player')).slice(0, 20),
     score: Number.isFinite(e.score) ? Math.max(0, e.score) : CONFIG.SCORE_START,
     lastSeen: Number.isFinite(e.lastSeen) ? e.lastSeen : Date.now()
   };
